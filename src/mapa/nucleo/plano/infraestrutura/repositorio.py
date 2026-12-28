@@ -17,6 +17,29 @@ EXISTENCIA = {
     "plano": "SELECT 1 FROM plano WHERE id = ?",
     "linha": "SELECT 1 FROM linha WHERE id = ?",
     "objetivo": "SELECT 1 FROM objetivo WHERE id = ?",
+    "indicador": "SELECT 1 FROM indicador WHERE id = ?",
+    "metrica": "SELECT 1 FROM metrica WHERE id = ?",
+}
+ITEM_ACIMA = {
+    "linha": "SELECT plano FROM linha WHERE id = ?",
+    "objetivo": "SELECT linha FROM objetivo WHERE id = ?",
+    "indicador": "SELECT objetivo FROM indicador WHERE id = ?",
+}
+ATUALIZACAO = {
+    "linha": "UPDATE linha SET nome = COALESCE(:nome, nome), "
+    "descricao = COALESCE(:descricao, descricao) WHERE id = :id",
+    "objetivo": "UPDATE objetivo SET nome = COALESCE(:nome, nome), "
+    "descricao = COALESCE(:descricao, descricao) WHERE id = :id",
+    "indicador": "UPDATE indicador SET nome = COALESCE(:nome, nome), "
+    "descricao = COALESCE(:descricao, descricao), unidade = COALESCE(:unidade, unidade), "
+    "direcao = COALESCE(:direcao, direcao) WHERE id = :id",
+}
+REMOCAO = {
+    "plano": "DELETE FROM plano WHERE id = ?",
+    "linha": "DELETE FROM linha WHERE id = ?",
+    "objetivo": "DELETE FROM objetivo WHERE id = ?",
+    "indicador": "DELETE FROM indicador WHERE id = ?",
+    "metrica": "DELETE FROM metrica WHERE id = ?",
 }
 
 
@@ -25,7 +48,7 @@ def _inserir(conexao: sqlite3.Connection, comando: str, *campos: object) -> int:
 
 
 def existe(conexao: sqlite3.Connection, item: str, identificador: int) -> bool:
-    """Se há um plano, uma linha ou um objetivo com o ID."""
+    """Se há um item deste tipo com o ID."""
     return conexao.execute(EXISTENCIA[item], (identificador,)).fetchone() is not None
 
 
@@ -59,6 +82,53 @@ def metrica_do_periodo(conexao: sqlite3.Connection, indicador: int, inicio: date
         (indicador, inicio.isoformat(), fim.isoformat()),
     ).fetchone()
     return None if encontrada is None else int(encontrada[0])
+
+
+def item_acima(conexao: sqlite3.Connection, item: str, identificador: int) -> int:
+    """O ID do item em que está uma linha, um objetivo ou um indicador que existe."""
+    return int(conexao.execute(ITEM_ACIMA[item], (identificador,)).fetchone()[0])
+
+
+def metrica_gravada(conexao: sqlite3.Connection, identificador: int) -> tuple[int, str, str]:
+    """O indicador, o início e o fim de uma métrica que existe."""
+    indicador, inicio, fim = conexao.execute(
+        "SELECT indicador, inicio, fim FROM metrica WHERE id = ?", (identificador,)
+    ).fetchone()
+    return indicador, inicio, fim
+
+
+def atualizar(
+    conexao: sqlite3.Connection, item: str, identificador: int, campos: dict[str, str | None]
+) -> None:
+    """Grava os campos de uma linha, um objetivo ou um indicador. Campo nulo fica como estava."""
+    conexao.execute(ATUALIZACAO[item], campos | {"id": identificador})
+
+
+def atualizar_metrica(
+    conexao: sqlite3.Connection, identificador: int, inicio: date, fim: date, valor: Decimal | None
+) -> None:
+    """Grava o período e o valor de uma métrica. Valor nulo fica como estava."""
+    conexao.execute(
+        "UPDATE metrica SET inicio = ?, fim = ?, valor = COALESCE(?, valor) WHERE id = ?",
+        (inicio.isoformat(), fim.isoformat(), None if valor is None else format(valor, "f"), identificador),
+    )
+
+
+def _quantidades(conexao: sqlite3.Connection) -> dict[str, int]:
+    cursor = conexao.execute(
+        "SELECT (SELECT count(*) FROM plano) AS planos, (SELECT count(*) FROM linha) AS linhas, "
+        "(SELECT count(*) FROM objetivo) AS objetivos, (SELECT count(*) FROM indicador) AS indicadores, "
+        "(SELECT count(*) FROM metrica) AS metricas"
+    )
+    return dict(zip((coluna[0] for coluna in cursor.description), cursor.fetchone(), strict=True))
+
+
+def remover(conexao: sqlite3.Connection, item: str, identificador: int) -> dict[str, int]:
+    """Apaga o item e o que está abaixo dele, e conta o que saiu de cada nível."""
+    antes = _quantidades(conexao)
+    conexao.execute(REMOCAO[item], (identificador,))
+    depois = _quantidades(conexao)
+    return {nivel: antes[nivel] - depois[nivel] for nivel in antes}
 
 
 def inserir_plano(conexao: sqlite3.Connection, ano: int) -> int:

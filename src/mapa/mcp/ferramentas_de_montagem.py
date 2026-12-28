@@ -17,6 +17,12 @@ Texto = Annotated[Any, WithJsonSchema({"type": "string"})]
 Data = Annotated[Any, WithJsonSchema({"type": "string", "format": "date"})]
 Tipo = Annotated[Any, WithJsonSchema({"type": "string", "enum": ["contagem", "medida"]})]
 Direcao = Annotated[Any, WithJsonSchema({"type": "string", "enum": ["maior", "menor"]})]
+ItemCorrigivel = Annotated[
+    Any, WithJsonSchema({"type": "string", "enum": ["linha", "objetivo", "indicador", "metrica"]})
+]
+ItemRemovivel = Annotated[
+    Any, WithJsonSchema({"type": "string", "enum": ["plano", "linha", "objetivo", "indicador", "metrica"]})
+]
 
 Resposta = dict[str, Any]
 
@@ -76,6 +82,35 @@ def definir_metrica(
     return _responder(lambda: {"id": montagem.definir_metrica(indicador, inicio, fim, valor)})
 
 
+def corrigir_item(  # noqa: PLR0913, PLR0917
+    tipo: ItemCorrigivel = None,
+    id: Inteiro = None,  # noqa: A002
+    nome: Texto = None,
+    descricao: Texto = None,
+    unidade: Texto = None,
+    direcao: Direcao = None,
+    inicio: Data = None,
+    fim: Data = None,
+    valor: Numero = None,
+) -> Resposta:
+    """Corrige os campos informados de um item. O tipo de um indicador não muda."""
+    informados = {
+        "nome": nome,
+        "descricao": descricao,
+        "unidade": unidade,
+        "direcao": direcao,
+        "inicio": inicio,
+        "fim": fim,
+        "valor": valor,
+    }
+    return _responder(lambda: {"id": montagem.corrigir_item(tipo, id, informados)})
+
+
+def remover_item(tipo: ItemRemovivel = None, id: Inteiro = None) -> Resposta:  # noqa: A002
+    """Remove um item e tudo o que está abaixo dele, sem como desfazer."""
+    return _responder(lambda: {"removidos": montagem.remover_item(tipo, id)})
+
+
 def ver_plano(plano: Inteiro = None) -> Resposta:
     """Mostra o plano com os IDs de todos os itens e o que falta."""
     return _responder(lambda: consulta.ver_plano(plano))
@@ -89,6 +124,8 @@ def registrar_ferramentas(servidor: MCPServer) -> None:
         definir_objetivo,
         definir_indicador,
         definir_metrica,
+        corrigir_item,
+        remover_item,
         ver_plano,
     ):
         servidor.add_tool(ferramenta)

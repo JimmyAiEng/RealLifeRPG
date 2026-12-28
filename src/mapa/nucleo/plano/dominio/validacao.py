@@ -17,18 +17,66 @@ MEDIDA = "medida"
 TIPOS = (CONTAGEM, MEDIDA)
 DIRECOES = ("maior", "menor")
 FORMATO_DA_DATA = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
-ITENS = {"plano": "do plano", "linha": "da linha", "objetivo": "do objetivo", "indicador": "do indicador"}
+ITENS = {
+    "plano": "do plano",
+    "linha": "da linha",
+    "objetivo": "do objetivo",
+    "indicador": "do indicador",
+    "metrica": "da métrica",
+}
+CAMPOS_DO_ITEM = {
+    "linha": ("nome", "descricao"),
+    "objetivo": ("nome", "descricao"),
+    "indicador": ("nome", "descricao", "unidade", "direcao"),
+    "metrica": ("inicio", "fim", "valor"),
+}
+SUJEITOS = {
+    "linha": "A linha",
+    "objetivo": "O objetivo",
+    "indicador": "O indicador",
+    "metrica": "A métrica",
+}
+ITENS_CORRIGIVEIS = tuple(CAMPOS_DO_ITEM)
+ITENS_REMOVIVEIS = ("plano", *ITENS_CORRIGIVEIS)
 
 
-def identificador(valor: object, item: str) -> int:
-    """O ID de um item, que é um inteiro positivo."""
+def identificador(valor: object, item: str, campo: str | None = None) -> int:
+    """O ID de um item, que é um inteiro positivo. O campo, quando não informado, tem o nome do item."""
+    campo = campo or item
     if valor is None:
-        raise ErroDoMapa(f"Falta o ID {ITENS[item]}.", f"Informe o campo {item}.")
+        raise ErroDoMapa(f"Falta o ID {ITENS[item]}.", f"Informe o campo {campo}.")
     if type(valor) is not int or not 1 <= valor <= MAIOR_ID:
         raise ErroDoMapa(
-            f"O ID {ITENS[item]} precisa ser um número inteiro positivo.", f"Informe o ID no campo {item}."
+            f"O ID {ITENS[item]} precisa ser um número inteiro positivo.", f"Informe o ID no campo {campo}."
         )
     return valor
+
+
+def _alternativas(opcoes: tuple[str, ...]) -> str:
+    return f"{', '.join(opcoes[:-1])} ou {opcoes[-1]}"
+
+
+def tipo_de_item(valor: object, aceitos: tuple[str, ...]) -> str:
+    """O tipo do item que se quer corrigir ou remover."""
+    if valor is None:
+        raise ErroDoMapa("Falta o tipo.", f"Informe {_alternativas(aceitos)}.")
+    if not isinstance(valor, str) or valor not in aceitos:
+        raise ErroDoMapa(f"O tipo {valor} não vale aqui.", f"Use {_alternativas(aceitos)}.")
+    return valor
+
+
+def campos_da_correcao(item: str, informados: dict[str, object]) -> dict[str, object]:
+    """Os campos enviados numa correção, todos do item e pelo menos um."""
+    enviados = {campo: valor for campo, valor in informados.items() if valor is not None}
+    aceitos = CAMPOS_DO_ITEM[item]
+    for campo in enviados:
+        if campo not in aceitos:
+            raise ErroDoMapa(
+                f"{SUJEITOS[item]} não tem o campo {campo}.", f"Informe só {_alternativas(aceitos)}."
+            )
+    if not enviados:
+        raise ErroDoMapa("Falta o que corrigir.", f"Informe {_alternativas(aceitos)}.")
+    return enviados
 
 
 def ano(valor: object, ano_atual: int) -> int:

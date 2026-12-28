@@ -89,6 +89,23 @@ def test_texto_recusado(validar: Callable[[object], str], valor: object, mensage
     assert mensagem_da_recusa(lambda: validar(valor)) == mensagem
 
 
+@pytest.mark.parametrize(
+    ("valor", "mensagem"),
+    [
+        (None, "Falta o tipo. Informe linha ou metrica."),
+        ("plano", "O tipo plano não vale aqui. Use linha ou metrica."),
+        (["linha"], "O tipo ['linha'] não vale aqui. Use linha ou metrica."),
+    ],
+)
+def test_tipo_de_item_recusado(valor: object, mensagem: str) -> None:
+    assert mensagem_da_recusa(lambda: validacao.tipo_de_item(valor, ("linha", "metrica"))) == mensagem
+
+
+def test_correcao_fica_so_com_os_campos_enviados() -> None:
+    informados: dict[str, object] = {"nome": "", "descricao": None, "valor": None}
+    assert validacao.campos_da_correcao("linha", informados) == {"nome": ""}
+
+
 def test_periodo_dentro_do_ano() -> None:
     esperado = (date(2027, 1, 1), date(2027, 12, 31))
     assert validacao.periodo("2027-01-01", "2027-12-31", 2027) == esperado

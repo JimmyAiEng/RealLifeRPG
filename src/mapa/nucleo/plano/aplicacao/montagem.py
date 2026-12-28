@@ -1,6 +1,8 @@
-"""Inicia o plano e cria os itens dele."""
+"""Inicia o plano e cria, corrige e remove os itens dele."""
 
 import sqlite3
+from datetime import date
+from typing import cast
 
 from mapa.nucleo.banco import transacao_de_escrita
 from mapa.nucleo.erros import ErroDoMapa
@@ -14,6 +16,7 @@ ITEM_INEXISTENTE = {
     "linha": ("A linha {} não existe.", "Crie a linha"),
     "objetivo": ("O objetivo {} não existe.", "Crie o objetivo"),
     "indicador": ("O indicador {} não existe.", "Crie o indicador"),
+    "metrica": ("A métrica {} não existe.", "Crie a métrica"),
 }
 NOME_REPETIDO = {
     "linha": ("O plano {} já tem a linha", "a linha"),
@@ -35,16 +38,35 @@ def _id_existente(conexao: sqlite3.Connection, valor: object, item: str) -> int:
     return identificador
 
 
-def _nome_livre(conexao: sqlite3.Connection, item: str, id_do_item_acima: int, informado: object) -> str:
+def _nome_livre(
+    conexao: sqlite3.Connection,
+    item: str,
+    id_do_item_acima: int,
+    informado: object,
+    proprio: int | None = None,
+) -> str:
     nome = validacao.nome(informado)
     for identificador, existente in repositorio.nomes_abaixo_de(conexao, item, id_do_item_acima):
-        if existente.strip().casefold() == nome.casefold():
+        if identificador != proprio and existente.strip().casefold() == nome.casefold():
             ja_tem, o_item = NOME_REPETIDO[item]
             raise ErroDoMapa(
                 f"{ja_tem.format(id_do_item_acima)} {existente}, com o ID {identificador}.",
                 f"Use outro nome ou corrija {o_item} {identificador}.",
             )
     return nome
+
+
+def _periodo_livre(
+    conexao: sqlite3.Connection, indicador: int, inicio: date, fim: date, propria: int | None = None
+) -> None:
+    repetida = repositorio.metrica_do_periodo(conexao, indicador, inicio, fim)
+    if repetida not in (None, propria):
+        raise ErroDoMapa(
+            f"O indicador {indicador} já tem uma métrica de "
+            f"{validacao.data_por_extenso(inicio)} a {validacao.data_por_extenso(fim)}, "
+            f"com o ID {repetida}.",
+            f"Corrija a métrica {repetida} ou use outro período.",
+        )
 
 
 def iniciar_plano(ano: object) -> int:
@@ -127,12 +149,71 @@ def definir_metrica(indicador: object, inicio: object, fim: object, valor: objec
         tipo, ano = encontrado
         primeiro_dia, ultimo_dia = validacao.periodo(inicio, fim, ano)
         meta = validacao.valor(valor, tipo)
-        repetida = repositorio.metrica_do_periodo(conexao, id_do_indicador, primeiro_dia, ultimo_dia)
-        if repetida is not None:
-            raise ErroDoMapa(
-                f"O indicador {id_do_indicador} já tem uma métrica de "
-                f"{validacao.data_por_extenso(primeiro_dia)} a {validacao.data_por_extenso(ultimo_dia)}, "
-                f"com o ID {repetida}.",
-                f"Corrija a métrica {repetida} ou use outro período.",
-            )
+        _periodo_livre(conexao, id_do_indicador, primeiro_dia, ultimo_dia)
         return repositorio.inserir_metrica(conexao, id_do_indicador, primeiro_dia, ultimo_dia, meta)
+
+
+def _item_existente(
+    conexao: sqlite3.Connection, tipo: object, informado: object, aceitos: tuple[str, ...]
+) -> tuple[str, int]:
+    item = validacao.tipo_de_item(tipo, aceitos)
+    identificador = validacao.identificador(informado, item, "id")
+    if not repositorio.existe(conexao, item, identificador):
+        raise nao_existe(item, identificador)
+    return item, identificador
+
+
+def _corrigir_metrica(conexao: sqlite3.Connection, identificador: int, campos: dict[str, object]) -> None:
+    indicador, inicio, fim = repositorio.metrica_gravada(conexao, identificador)
+    tipo, ano = cast("tuple[str, int]", repositorio.indicador_e_ano(conexao, indicador))
+    primeiro_dia, ultimo_dia = validacao.periodo(campos.get("inicio", inicio), campos.get("fim", fim), ano)
+    meta = validacao.valor(campos["valor"], tipo) if "valor" in campos else None
+    _periodo_livre(conexao, indicador, primeiro_dia, ultimo_dia, identificador)
+    repositorio.atualizar_metrica(conexao, identificador, primeiro_dia, ultimo_dia, meta)
+
+
+def _campos_de_medida(
+    conexao: sqlite3.Connection, indicador: int, campos: dict[str, object]
+) -> dict[str, str]:
+    tipo, _ = cast("tuple[str, int]", repositorio.indicador_e_ano(conexao, indicador))
+    if tipo == validacao.CONTAGEM:
+        validacao.recusar_campo_de_medida(campos.get("unidade"), "unidade", "unidade")
+        validacao.recusar_campo_de_medida(campos.get("direcao"), "direcao", "direção")
+    validadores = {"direcao": validacao.direcao, "unidade": validacao.unidade}
+    return {campo: validar(campos[campo]) for campo, validar in validadores.items() if campo in campos}
+
+
+def _corrigir_item_com_nome(
+    conexao: sqlite3.Connection, item: str, identificador: int, campos: dict[str, object]
+) -> None:
+    valores: dict[str, str | None] = dict.fromkeys(validacao.CAMPOS_DO_ITEM[item])
+    if "nome" in campos:
+        acima = repositorio.item_acima(conexao, item, identificador)
+        valores["nome"] = _nome_livre(conexao, item, acima, campos["nome"], identificador)
+    if "descricao" in campos:
+        valores["descricao"] = validacao.descricao(campos["descricao"])
+    if item == "indicador":
+        valores |= _campos_de_medida(conexao, identificador, campos)
+    repositorio.atualizar(conexao, item, identificador, valores)
+
+
+def corrigir_item(tipo: object, identificador: object, informados: dict[str, object]) -> int:
+    """Muda os campos informados de um item, com as regras da criação. Campo nulo não foi informado."""
+    with transacao_de_escrita() as conexao:
+        item, id_do_item = _item_existente(conexao, tipo, identificador, validacao.ITENS_CORRIGIVEIS)
+        campos = validacao.campos_da_correcao(item, informados)
+        if item == "metrica":
+            _corrigir_metrica(conexao, id_do_item, campos)
+        else:
+            _corrigir_item_com_nome(conexao, item, id_do_item, campos)
+        return id_do_item
+
+
+def remover_item(tipo: object, identificador: object) -> dict[str, int]:
+    """Apaga o item e o que está abaixo dele. A contagem de planos só aparece ao remover um plano."""
+    with transacao_de_escrita() as conexao:
+        item, id_do_item = _item_existente(conexao, tipo, identificador, validacao.ITENS_REMOVIVEIS)
+        removidos = repositorio.remover(conexao, item, id_do_item)
+    if item != "plano":
+        del removidos["planos"]
+    return removidos

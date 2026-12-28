@@ -42,6 +42,31 @@ def test_duas_ias_ao_mesmo_tempo() -> None:
     """CA-17."""
 
 
+@scenario(FEATURE, "Corrigir o valor de uma métrica")
+def test_corrigir_o_valor() -> None:
+    """CA-10."""
+
+
+@scenario(FEATURE, "Correção que quebra uma regra")
+def test_correcao_que_quebra_uma_regra() -> None:
+    """CA-11."""
+
+
+@scenario(FEATURE, "Remover uma linha remove o que está abaixo dela")
+def test_remover_uma_linha() -> None:
+    """CA-12."""
+
+
+@scenario(FEATURE, "ID de item removido")
+def test_id_de_item_removido() -> None:
+    """CA-13."""
+
+
+@scenario(FEATURE, "Abandonar o plano")
+def test_abandonar_o_plano() -> None:
+    """CA-14."""
+
+
 Resposta = dict[str, Any]
 
 PERIODOS = (("2027-01-01", "2027-06-30"), ("2027-07-01", "2027-12-31"))
@@ -213,6 +238,67 @@ def duas_ias_criam_linhas(portal: BlockingPortal, ia: Client, nova_ia: Client) -
     with ThreadPoolExecutor(2) as executor:
         list(executor.map(criar_linhas, [ia, nova_ia], nomes))
     return {nome for nomes_da_conexao in nomes for nome in nomes_da_conexao}
+
+
+@when(parsers.parse('a IA remove a linha {linha:d} e cria a linha "{nome}"'))
+def remove_e_cria_linha(
+    portal: BlockingPortal, ia: Client, respostas: list[Resposta], linha: int, nome: str
+) -> None:
+    respostas.append(chamar(portal, ia, "remover_item", tipo="linha", id=linha))
+    respostas.append(chamar(portal, ia, "definir_linha", plano=1, nome=nome, descricao="Linha nova"))
+
+
+@then(parsers.parse('a linha "{nome}" recebe o ID {identificador:d}'))
+def linha_recebe_o_id(
+    portal: BlockingPortal, ia: Client, respostas: list[Resposta], nome: str, identificador: int
+) -> None:
+    assert respostas[-1] == {"status": "success", "id": identificador}
+    linhas = ver_plano(portal, ia)["linhas"]
+    assert [linha["id"] for linha in linhas if linha["nome"] == nome] == [identificador]
+
+
+@then(parsers.parse("o ver_plano mostra a métrica {metrica:d} com valor {valor:d}"))
+def mostra_o_valor_da_metrica(portal: BlockingPortal, ia: Client, metrica: int, valor: int) -> None:
+    metricas = itens(ver_plano(portal, ia))["metricas"]
+    assert [item["valor"] for item in metricas if item["id"] == metrica] == [valor]
+
+
+@then(
+    parsers.parse(
+        "a resposta conta {linhas:d} linha, {objetivos:d} objetivos, "
+        "{indicadores:d} indicadores e {metricas:d} métricas removidos"
+    )
+)
+def conta_os_removidos(
+    respostas: list[Resposta], linhas: int, objetivos: int, indicadores: int, metricas: int
+) -> None:
+    removidos = {
+        "linhas": linhas,
+        "objetivos": objetivos,
+        "indicadores": indicadores,
+        "metricas": metricas,
+    }
+    assert respostas[-1] == {"status": "success", "removidos": removidos}
+
+
+@then(parsers.parse('o ver_plano mostra só a linha "{nome}"'))
+def mostra_so_a_linha(portal: BlockingPortal, ia: Client, nome: str) -> None:
+    niveis = itens(ver_plano(portal, ia))
+    assert [linha["nome"] for linha in niveis["linhas"]] == [nome]
+    assert {nivel: len(lista) for nivel, lista in niveis.items()} == {
+        "linhas": 1,
+        "objetivos": 2,
+        "indicadores": 4,
+        "metricas": 8,
+    }
+
+
+@then(parsers.parse("o plano novo recebe o ID {identificador:d} e não tem nenhuma linha"))
+def plano_novo_vazio(
+    portal: BlockingPortal, ia: Client, respostas: list[Resposta], identificador: int
+) -> None:
+    assert respostas[-1] == {"status": "success", "id": identificador}
+    assert ver_plano(portal, ia, identificador)["linhas"] == []
 
 
 @then('cada resposta tem status "success" e o ID da tabela')
