@@ -7,6 +7,7 @@ requires-python = ">=3.12"
 dependencies = [
     "mcp>=2.4.1,<3",
     "platformdirs>=4.16,<5",
+    "pydantic>=2.14,<3",
     "starlette>=1.11.2,<2",
     "uvicorn>=0.58,<1",
 ]
@@ -75,6 +76,28 @@ name = "Só o núcleo acessa o banco"
 type = "forbidden"
 source_modules = ["mapa.comando", "mapa.mcp", "mapa.web"]
 forbidden_modules = ["sqlite3"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "No plano, a aplicação usa a infraestrutura, que usa o domínio"
+type = "layers"
+layers = [
+    "mapa.nucleo.plano.aplicacao",
+    "mapa.nucleo.plano.infraestrutura",
+    "mapa.nucleo.plano.dominio",
+]
+
+[[tool.importlinter.contracts]]
+name = "O domínio do plano não conhece o banco"
+type = "forbidden"
+source_modules = ["mapa.nucleo.plano.dominio"]
+forbidden_modules = ["sqlite3", "mapa.nucleo.banco"]
+
+[[tool.importlinter.contracts]]
+name = "MCP e web usam o plano só pela aplicação"
+type = "forbidden"
+source_modules = ["mapa.mcp", "mapa.web"]
+forbidden_modules = ["mapa.nucleo.plano.dominio", "mapa.nucleo.plano.infraestrutura"]
 allow_indirect_imports = true
 
 [tool.pytest.ini_options]

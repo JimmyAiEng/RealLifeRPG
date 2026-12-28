@@ -15,6 +15,22 @@ MIGRACOES: Sequence[Migracao] = (
         "CREATE TABLE revisao (unica INTEGER PRIMARY KEY CHECK (unica = 1), numero INTEGER NOT NULL) STRICT",
         "INSERT INTO revisao (unica, numero) VALUES (1, 0)",
     ),
+    (
+        "CREATE TABLE plano (id INTEGER PRIMARY KEY AUTOINCREMENT, ano INTEGER NOT NULL UNIQUE, "
+        "concluido_em TEXT) STRICT",
+        "CREATE TABLE linha (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "plano INTEGER NOT NULL REFERENCES plano (id) ON DELETE CASCADE, "
+        "nome TEXT NOT NULL, descricao TEXT NOT NULL, peso TEXT) STRICT",
+        "CREATE TABLE objetivo (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "linha INTEGER NOT NULL REFERENCES linha (id) ON DELETE CASCADE, "
+        "nome TEXT NOT NULL, descricao TEXT NOT NULL) STRICT",
+        "CREATE TABLE indicador (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "objetivo INTEGER NOT NULL REFERENCES objetivo (id) ON DELETE CASCADE, "
+        "nome TEXT NOT NULL, descricao TEXT NOT NULL, tipo TEXT NOT NULL, unidade TEXT, direcao TEXT) STRICT",
+        "CREATE TABLE metrica (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "indicador INTEGER NOT NULL REFERENCES indicador (id) ON DELETE CASCADE, "
+        "inicio TEXT NOT NULL, fim TEXT NOT NULL, valor TEXT NOT NULL) STRICT",
+    ),
 )
 
 
