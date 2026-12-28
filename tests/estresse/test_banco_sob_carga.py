@@ -1,6 +1,7 @@
 """Concorrência, queda e tempo de abertura (RNF-02, RNF-05 e RNF-06)."""
 
 import multiprocessing
+import select
 import signal
 import subprocess
 import sys
@@ -24,11 +25,16 @@ QUEDAS = 15
 
 GRAVAR_PARES_SEM_PARAR = """
 from mapa.nucleo.banco import transacao_de_escrita
-print("pronto", flush=True)
-while True:
+
+def gravar_par():
     with transacao_de_escrita() as conexao:
         conexao.execute("INSERT INTO par (metade) VALUES (1)")
         conexao.execute("INSERT INTO par (metade) VALUES (2)")
+
+gravar_par()
+print("pronto", flush=True)
+while True:
+    gravar_par()
 """
 
 
@@ -78,9 +84,12 @@ def test_queda_no_meio_da_gravacao() -> None:
             [sys.executable, "-c", GRAVAR_PARES_SEM_PARAR], stdout=subprocess.PIPE, text=True
         ) as processo:
             assert processo.stdout is not None
-            assert processo.stdout.readline() == "pronto\n"
-            time.sleep(0.02 + queda * 0.007)
-            processo.send_signal(signal.SIGKILL)
+            try:
+                assert select.select([processo.stdout], [], [], 30)[0]
+                assert processo.stdout.readline() == "pronto\n"
+                time.sleep(0.02 + queda * 0.007)
+            finally:
+                processo.send_signal(signal.SIGKILL)
         verificar_banco()
         with transacao_de_leitura() as conexao:
             primeiras, segundas = conexao.execute(
