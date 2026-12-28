@@ -7,7 +7,8 @@ Seu plano do ano como uma árvore de habilidades, atualizada por conversa com a 
 
 ![Árvore circular de um plano fictício no meio do ano, com cinco linhas de desenvolvimento e um anel por trimestre](docs/arvore.svg)
 
-*Imagem ilustrativa, feita com os dados fictícios de [`exemplos/plano-exemplo.json`](exemplos/plano-exemplo.json).*
+*Imagem ilustrativa, com dados fictícios.
+Há um plano de exemplo em [`exemplos/plano-exemplo.json`](exemplos/plano-exemplo.json).*
 
 ## Descrição
 
@@ -28,12 +29,11 @@ O projeto terá dado certo se, em dezembro, a pessoa ainda registrar toda semana
 
 | Conceito | O que é | Exemplo |
 |---|---|---|
-| Linha de Desenvolvimento | Agrupa objetivos e tem um peso no ano | Saúde, com 30% |
-| Objetivo | O que melhorar no ano | Melhorar o condicionamento físico |
+| Linha de Desenvolvimento | Agrupa objetivos e tem um peso no ano | Pessoal, com 30% |
+| Objetivo | O que melhorar no ano | Melhorar o condicionamento |
 | Indicador | O que se mede | Barras seguidas |
-| Meta | Valor a alcançar até o fim de um período | 10 barras até dezembro |
+| Métrica | Valor a alcançar num período, com início e fim | 10 barras, de julho a dezembro |
 | Registro | Valor ou fato, com data | 8 barras em 12 de junho |
-| Conexão | Como um item ajuda, destrava ou atrapalha outro | Redes destrava a certificação |
 
 O ano vale 1.000 pontos, divididos entre as linhas conforme o peso que você der a cada uma.
 
@@ -41,11 +41,11 @@ O ano vale 1.000 pontos, divididos entre as linhas conforme o peso que você der
 
 Nenhuma está pronta ainda.
 
-- [ ] Montar o plano do ano por conversa: linhas com seus pesos, objetivos, indicadores e metas.
+- [ ] Montar o plano do ano por conversa: linhas com seus pesos, objetivos, indicadores e métricas.
 - [ ] Registrar valores de indicadores por conversa, sem duplicar.
 - [ ] Calcular indicadores a partir de outros registros.
 - [ ] Subir o nível de um indicador com evidência.
-- [ ] Acompanhar metas de qualquer periodicidade: progresso, pontos e atrasos.
+- [ ] Acompanhar métricas de qualquer periodicidade: progresso, pontos e atrasos.
 - [ ] Fazer a revisão periódica com a IA, linha por linha.
 - [ ] Propor e confirmar mudanças no plano.
 - [ ] Explorar o plano como árvore no navegador.
