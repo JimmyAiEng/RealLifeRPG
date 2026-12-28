@@ -78,7 +78,7 @@ forbidden_modules = ["sqlite3"]
 allow_indirect_imports = true
 
 [tool.pytest.ini_options]
-testpaths = ["tests/nucleo", "tests/e2e"]
+testpaths = ["tests/unitario", "tests/integracao", "tests/e2e"]
 pythonpath = ["."]
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config"]
 bdd_features_base_dir = "tests/e2e/features"
