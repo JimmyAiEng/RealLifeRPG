@@ -1,6 +1,7 @@
 """Usa o software por fora: processos reais, cliente MCP real e navegador real."""
 
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -8,6 +9,7 @@ from collections.abc import Callable, Iterator, Mapping
 from contextlib import AbstractContextManager
 from pathlib import Path
 
+import playwright
 import pytest
 from anyio.from_thread import BlockingPortal, start_blocking_portal
 from mcp import Client, StdioServerParameters
@@ -18,6 +20,20 @@ LIMITE_EM_SEGUNDOS = 30
 Ambiente = dict[str, str]
 ConectarIA = Callable[[], AbstractContextManager[Client]]
 RodarComando = Callable[..., subprocess.CompletedProcess[str]]
+
+
+def usar_outro_node_se_o_do_playwright_nao_abrir() -> None:
+    """O Node do Playwright exige a libatomic, que falta em imagens mínimas como a da Fabriquinha."""
+    node_do_playwright = Path(playwright.__file__).parent / "driver" / "node"
+    node_do_sistema = shutil.which("node")
+    abriu = (
+        subprocess.run([node_do_playwright, "--version"], capture_output=True, check=False).returncode == 0
+    )
+    if not abriu and node_do_sistema:
+        os.environ.setdefault("PLAYWRIGHT_NODEJS_PATH", node_do_sistema)
+
+
+usar_outro_node_se_o_do_playwright_nao_abrir()
 
 
 @pytest.fixture
