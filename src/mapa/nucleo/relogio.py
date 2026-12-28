@@ -1,7 +1,7 @@
 """A hora usada pelo software, que os testes podem fixar."""
 
 import os
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from mapa.nucleo.erros import ErroDoMapa
 
@@ -23,3 +23,10 @@ def agora() -> datetime:
             "use o formato 2027-06-15T12:00:00-03:00 ou remova a variável.",
         )
     return hora
+
+
+def hoje() -> date:
+    """A data local do computador, ou a data escrita em `MAPA_AGORA`."""
+    if os.environ.get(VARIAVEL_DA_HORA_FIXA):
+        return agora().date()
+    return agora().astimezone().date()

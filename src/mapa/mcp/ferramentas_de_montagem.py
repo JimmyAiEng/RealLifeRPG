@@ -1,0 +1,94 @@
+"""As ferramentas que a IA usa para montar o plano. Só traduzem a entrada e a saída."""
+
+from collections.abc import Callable
+from datetime import date
+from decimal import Decimal
+from typing import Annotated, Any
+
+from mcp.server import MCPServer
+from pydantic import WithJsonSchema
+
+from mapa.nucleo.erros import ErroDoMapa
+from mapa.nucleo.plano.aplicacao import consulta, montagem
+
+Inteiro = Annotated[Any, WithJsonSchema({"type": "integer"})]
+Numero = Annotated[Any, WithJsonSchema({"type": "number"})]
+Texto = Annotated[Any, WithJsonSchema({"type": "string"})]
+Data = Annotated[Any, WithJsonSchema({"type": "string", "format": "date"})]
+Tipo = Annotated[Any, WithJsonSchema({"type": "string", "enum": ["contagem", "medida"]})]
+Direcao = Annotated[Any, WithJsonSchema({"type": "string", "enum": ["maior", "menor"]})]
+
+Resposta = dict[str, Any]
+
+
+def _para_json(valor: object) -> Any:
+    if isinstance(valor, dict):
+        return {chave: _para_json(item) for chave, item in valor.items() if item is not None}
+    if isinstance(valor, list):
+        return [_para_json(item) for item in valor]
+    if isinstance(valor, date):
+        return valor.isoformat()
+    if isinstance(valor, Decimal):
+        return int(valor) if valor == valor.to_integral_value() else float(valor)
+    return valor
+
+
+def _responder(acao: Callable[[], Resposta]) -> Resposta:
+    try:
+        return {"status": "success", **_para_json(acao())}
+    except ErroDoMapa as erro:
+        return {"status": "error", "mensagem": f"{erro.o_que_faltou} {erro.como_corrigir}"}
+
+
+def iniciar_plano(ano: Inteiro = None) -> Resposta:
+    """Começa o plano de um ano."""
+    return _responder(lambda: {"id": montagem.iniciar_plano(ano)})
+
+
+def definir_linha(plano: Inteiro = None, nome: Texto = None, descricao: Texto = None) -> Resposta:
+    """Cria uma linha, uma área da vida, no plano."""
+    return _responder(lambda: {"id": montagem.definir_linha(plano, nome, descricao)})
+
+
+def definir_objetivo(linha: Inteiro = None, nome: Texto = None, descricao: Texto = None) -> Resposta:
+    """Cria um objetivo na linha."""
+    return _responder(lambda: {"id": montagem.definir_objetivo(linha, nome, descricao)})
+
+
+def definir_indicador(  # noqa: PLR0913, PLR0917
+    objetivo: Inteiro = None,
+    nome: Texto = None,
+    descricao: Texto = None,
+    tipo: Tipo = None,
+    unidade: Texto = None,
+    direcao: Direcao = None,
+) -> Resposta:
+    """Cria um indicador no objetivo. Unidade e direção são só da medida."""
+    return _responder(
+        lambda: {"id": montagem.definir_indicador(objetivo, nome, descricao, tipo, unidade, direcao)}
+    )
+
+
+def definir_metrica(
+    indicador: Inteiro = None, inicio: Data = None, fim: Data = None, valor: Numero = None
+) -> Resposta:
+    """Cria a meta de um período no indicador, com datas AAAA-MM-DD."""
+    return _responder(lambda: {"id": montagem.definir_metrica(indicador, inicio, fim, valor)})
+
+
+def ver_plano(plano: Inteiro = None) -> Resposta:
+    """Mostra o plano com os IDs de todos os itens e o que falta."""
+    return _responder(lambda: consulta.ver_plano(plano))
+
+
+def registrar_ferramentas(servidor: MCPServer) -> None:
+    """Põe as ferramentas de montagem no servidor."""
+    for ferramenta in (
+        iniciar_plano,
+        definir_linha,
+        definir_objetivo,
+        definir_indicador,
+        definir_metrica,
+        ver_plano,
+    ):
+        servidor.add_tool(ferramenta)
