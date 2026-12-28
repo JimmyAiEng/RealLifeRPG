@@ -1,4 +1,4 @@
-"""Inicia o plano e cria, corrige e remove os itens dele."""
+"""Inicia o plano, define os pesos e cria, corrige e remove os itens dele."""
 
 import sqlite3
 from datetime import date
@@ -6,7 +6,7 @@ from typing import cast
 
 from mapa.nucleo.banco import transacao_de_escrita
 from mapa.nucleo.erros import ErroDoMapa
-from mapa.nucleo.plano.dominio import validacao
+from mapa.nucleo.plano.dominio import pesos, validacao
 from mapa.nucleo.plano.dominio.plano import EM_MONTAGEM, estado
 from mapa.nucleo.plano.infraestrutura import repositorio
 from mapa.nucleo.relogio import hoje
@@ -151,6 +151,15 @@ def definir_metrica(indicador: object, inicio: object, fim: object, valor: objec
         meta = validacao.valor(valor, tipo)
         _periodo_livre(conexao, id_do_indicador, primeiro_dia, ultimo_dia)
         return repositorio.inserir_metrica(conexao, id_do_indicador, primeiro_dia, ultimo_dia, meta)
+
+
+def definir_pesos(plano: object, informados: object) -> int:
+    """Grava de uma vez o peso de todas as linhas do plano, ou nenhum."""
+    with transacao_de_escrita() as conexao:
+        id_do_plano = _id_existente(conexao, plano, "plano")
+        linhas = dict(repositorio.nomes_abaixo_de(conexao, "linha", id_do_plano))
+        repositorio.gravar_pesos(conexao, pesos.conferir(informados, id_do_plano, linhas))
+        return id_do_plano
 
 
 def _item_existente(

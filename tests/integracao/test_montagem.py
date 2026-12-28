@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -143,6 +144,7 @@ def test_correcao_muda_so_os_campos_informados() -> None:
         "inicio": date(2027, 1, 1),
         "fim": date(2027, 3, 31),
         "valor": Decimal(12),
+        "peso": None,
     }
 
 
@@ -250,6 +252,52 @@ def test_remover_o_que_nao_existe_e_recusado() -> None:
         "O objetivo 1 não existe. Crie o objetivo ou informe um ID existente."
     )
     assert revisao() == antes
+
+
+def criar_duas_linhas_com_pesos() -> None:
+    criar_plano_com_duas_metricas()
+    montagem.definir_linha(1, "Pessoal", "Qualidade de vida")
+    montagem.definir_pesos(1, {"1": 70, "2": 30})
+
+
+def test_pesos_gravados_aparecem_divididos() -> None:
+    criar_duas_linhas_com_pesos()
+    visto = consulta.ver_plano(1)
+    carreira, pessoal = visto["linhas"]
+    cafes = carreira["objetivos"][0]["indicadores"][0]
+    assert (carreira["peso"], pessoal["peso"]) == (Decimal(70), Decimal(30))
+    assert cafes["peso"] == 35
+    assert [metrica["peso"] for metrica in cafes["metricas"]] == [Fraction(35, 2)] * 2
+    assert "Definir os pesos das linhas." not in visto["falta"]
+
+
+@pytest.mark.parametrize(
+    "mudar_as_linhas",
+    [
+        lambda: montagem.remover_item("linha", 2),
+        lambda: montagem.definir_linha(1, "Estudos", "Aprender"),
+    ],
+)
+def test_mudar_as_linhas_depois_dos_pesos_volta_a_faltar(mudar_as_linhas: Callable[[], object]) -> None:
+    criar_duas_linhas_com_pesos()
+    mudar_as_linhas()
+    assert "Definir os pesos das linhas." in consulta.ver_plano(1)["falta"]
+
+
+def test_pesos_recusados_nao_gravam(monkeypatch: pytest.MonkeyPatch) -> None:
+    criar_duas_linhas_com_pesos()
+    fixar_data(monkeypatch, "2028-01-01")
+    montagem.iniciar_plano(2028)
+    montagem.definir_linha(2, "Carreira", "Outra")
+    antes = revisao()
+    assert mensagem_da_recusa(lambda: montagem.definir_pesos(2, {"1": 50, "3": 50})) == (
+        "A linha 1 não é do plano 2. Informe só linhas desse plano."
+    )
+    assert mensagem_da_recusa(lambda: montagem.definir_pesos(9, {"3": 100})) == (
+        "O plano 9 não existe. Crie o plano ou informe um ID existente."
+    )
+    assert revisao() == antes
+    assert consulta.ver_plano(2)["linhas"][0]["peso"] is None
 
 
 def test_virada_do_ano_encerra_o_plano_e_libera_outro(monkeypatch: pytest.MonkeyPatch) -> None:

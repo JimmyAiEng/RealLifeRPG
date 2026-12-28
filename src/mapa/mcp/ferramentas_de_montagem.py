@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
+from fractions import Fraction
 from typing import Annotated, Any
 
 from mcp.server import MCPServer
@@ -23,6 +24,7 @@ ItemCorrigivel = Annotated[
 ItemRemovivel = Annotated[
     Any, WithJsonSchema({"type": "string", "enum": ["plano", "linha", "objetivo", "indicador", "metrica"]})
 ]
+Pesos = Annotated[Any, WithJsonSchema({"type": "object", "additionalProperties": {"type": "number"}})]
 
 Resposta = dict[str, Any]
 
@@ -34,6 +36,8 @@ def _para_json(valor: object) -> Any:
         return [_para_json(item) for item in valor]
     if isinstance(valor, date):
         return valor.isoformat()
+    if isinstance(valor, Fraction):
+        return _para_json(Decimal(round(valor * 100)).scaleb(-2))
     if isinstance(valor, Decimal):
         return int(valor) if valor == valor.to_integral_value() else float(valor)
     return valor
@@ -82,6 +86,11 @@ def definir_metrica(
     return _responder(lambda: {"id": montagem.definir_metrica(indicador, inicio, fim, valor)})
 
 
+def definir_pesos(plano: Inteiro = None, pesos: Pesos = None) -> Resposta:
+    """Define de uma vez o peso de todas as linhas, pelo ID delas, em % e somando 100."""
+    return _responder(lambda: {"id": montagem.definir_pesos(plano, pesos)})
+
+
 def corrigir_item(  # noqa: PLR0913, PLR0917
     tipo: ItemCorrigivel = None,
     id: Inteiro = None,  # noqa: A002
@@ -124,6 +133,7 @@ def registrar_ferramentas(servidor: MCPServer) -> None:
         definir_objetivo,
         definir_indicador,
         definir_metrica,
+        definir_pesos,
         corrigir_item,
         remover_item,
         ver_plano,

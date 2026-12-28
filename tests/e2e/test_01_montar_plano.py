@@ -67,6 +67,16 @@ def test_abandonar_o_plano() -> None:
     """CA-14."""
 
 
+@scenario(FEATURE, "Divisão do peso")
+def test_divisao_do_peso() -> None:
+    """CA-18."""
+
+
+@scenario(FEATURE, "Pesos recusados")
+def test_pesos_recusados() -> None:
+    """CA-19 e CA-20."""
+
+
 Resposta = dict[str, Any]
 
 PERIODOS = (("2027-01-01", "2027-06-30"), ("2027-07-01", "2027-12-31"))
@@ -388,6 +398,32 @@ def mostra_a_historia(portal: BlockingPortal, nova_ia: Client) -> Resposta:
 @then(parsers.parse('o que falta é "{falta}"'))
 def o_que_falta_e(plano_visto: Resposta, falta: str) -> None:
     assert plano_visto["falta"] == [falta]
+
+
+def como_na_tabela(pesos: set[float]) -> set[str]:
+    return {f"{peso:g}".replace(".", ",") for peso in pesos}
+
+
+@then("o ver_plano mostra estes pesos:")
+def mostra_os_pesos(portal: BlockingPortal, ia: Client, datatable: list[list[str]]) -> None:
+    linhas = ver_plano(portal, ia)["linhas"]
+    mostrados = []
+    for linha in linhas:
+        abaixo = itens({"linhas": [linha]})
+        mostrados.append(
+            (
+                linha["nome"],
+                como_na_tabela({indicador["peso"] for indicador in abaixo["indicadores"]}),
+                como_na_tabela({metrica["peso"] for metrica in abaixo["metricas"]}),
+            )
+        )
+    assert mostrados == [(nome, {indicador}, {metrica}) for nome, indicador, metrica in datatable[1:]]
+    assert [linha["peso"] for linha in linhas] == [70, 30]
+
+
+@then("nenhuma linha tem peso")
+def nenhuma_linha_tem_peso(portal: BlockingPortal, ia: Client) -> None:
+    assert [linha.get("peso") for linha in ver_plano(portal, ia)["linhas"]] == [None, None]
 
 
 @then("as 40 linhas aparecem no ver_plano com IDs diferentes")

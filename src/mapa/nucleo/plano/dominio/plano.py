@@ -3,9 +3,11 @@
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
+from fractions import Fraction
 
 EM_MONTAGEM = "em montagem"
 ENCERRADO = "encerrado"
+TOTAL_DOS_PESOS = Decimal(100)
 
 
 @dataclass(frozen=True)
@@ -16,6 +18,7 @@ class Metrica:
     inicio: date
     fim: date
     valor: Decimal
+    peso: Fraction | None = None
 
 
 @dataclass(frozen=True)
@@ -29,6 +32,7 @@ class Indicador:
     unidade: str | None
     direcao: str | None
     metricas: list[Metrica] = field(default_factory=list)
+    peso: Fraction | None = None
 
 
 @dataclass(frozen=True)
@@ -49,6 +53,7 @@ class Linha:
     nome: str
     descricao: str
     objetivos: list[Objetivo] = field(default_factory=list)
+    peso: Decimal | None = None
 
 
 @dataclass(frozen=True)
@@ -65,6 +70,11 @@ def estado(ano: int, hoje: date) -> str:
     return ENCERRADO if ano < hoje.year else EM_MONTAGEM
 
 
+def _pesos_completos(linhas: list[Linha]) -> bool:
+    pesos = [linha.peso for linha in linhas]
+    return None not in pesos and sum(filter(None, pesos)) == TOTAL_DOS_PESOS
+
+
 def o_que_falta(plano: Plano) -> list[str]:
     """O que impede o plano de ser concluído."""
     sem_metrica = [
@@ -75,4 +85,5 @@ def o_que_falta(plano: Plano) -> list[str]:
         for indicador in objetivo.indicadores
         if not indicador.metricas
     ]
-    return [*sem_metrica, "Definir os pesos das linhas."]
+    sem_pesos = [] if _pesos_completos(plano.linhas) else ["Definir os pesos das linhas."]
+    return sem_metrica + sem_pesos

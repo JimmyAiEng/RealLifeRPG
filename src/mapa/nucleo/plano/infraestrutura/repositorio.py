@@ -114,6 +114,14 @@ def atualizar_metrica(
     )
 
 
+def gravar_pesos(conexao: sqlite3.Connection, pesos: dict[int, Decimal]) -> None:
+    """Grava o peso de cada linha."""
+    conexao.executemany(
+        "UPDATE linha SET peso = ? WHERE id = ?",
+        [(format(peso, "f"), linha) for linha, peso in pesos.items()],
+    )
+
+
 def _quantidades(conexao: sqlite3.Connection) -> dict[str, int]:
     cursor = conexao.execute(
         "SELECT (SELECT count(*) FROM plano) AS planos, (SELECT count(*) FROM linha) AS linhas, "
@@ -208,9 +216,15 @@ def ler_plano(conexao: sqlite3.Connection, identificador: int) -> Plano | None:
     ):
         objetivos[linha].append(Objetivo(id_do_objetivo, nome, descricao, indicadores[id_do_objetivo]))
     linhas = [
-        Linha(id_da_linha, nome, descricao, objetivos[id_da_linha])
-        for id_da_linha, nome, descricao in conexao.execute(
-            "SELECT id, nome, descricao FROM linha WHERE plano = ? ORDER BY id", (identificador,)
+        Linha(
+            id_da_linha,
+            nome,
+            descricao,
+            objetivos[id_da_linha],
+            None if peso is None else Decimal(peso),
+        )
+        for id_da_linha, nome, descricao, peso in conexao.execute(
+            "SELECT id, nome, descricao, peso FROM linha WHERE plano = ? ORDER BY id", (identificador,)
         )
     ]
     return Plano(identificador, plano[0], linhas)
