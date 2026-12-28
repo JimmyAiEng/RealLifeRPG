@@ -33,9 +33,11 @@ O projeto terá dado certo se, em dezembro, a pessoa ainda registrar toda semana
 | Objetivo | O que melhorar no ano | Melhorar o condicionamento |
 | Indicador | O que se mede | Barras seguidas |
 | Métrica | Valor a alcançar num período, com início e fim | 10 barras, de julho a dezembro |
-| Registro | Valor ou fato, com data | 8 barras em 12 de junho |
+| Registro | Valor, com data e as palavras da pessoa | 8 barras em 12 de junho |
 
-O ano vale 1.000 pontos, divididos entre as linhas conforme o peso que você der a cada uma.
+O ano vale 100%, divididos entre as linhas conforme o peso que você der a cada uma.
+O peso da linha se divide por igual entre os indicadores, e o do indicador, por igual entre as métricas.
+Cada métrica rende por partes: metade do caminho até o alvo rende metade do peso dela.
 
 ## Funcionalidades planejadas
 
@@ -43,10 +45,9 @@ Nenhuma está pronta ainda.
 
 - [ ] Montar o plano do ano por conversa: linhas com seus pesos, objetivos, indicadores e métricas.
 - [ ] Registrar valores de indicadores por conversa, sem duplicar.
-- [ ] Calcular indicadores a partir de outros registros.
-- [ ] Subir o nível de um indicador com evidência.
-- [ ] Acompanhar métricas de qualquer periodicidade: progresso, pontos e atrasos.
-- [ ] Fazer a revisão periódica com a IA, linha por linha.
-- [ ] Propor e confirmar mudanças no plano.
+- [ ] Fazer a revisão da semana com a IA, linha por linha.
+- [ ] Comprovar o domínio de um assunto numa prova aplicada pela IA, com um roteiro do sistema.
+- [ ] Mudar o plano durante o ano, com motivo e histórico.
+- [ ] Acompanhar o ano, o mês e o trimestre: o que foi conquistado e o que está em atraso.
 - [ ] Explorar o plano como árvore no navegador.
 - [ ] Anular um registro pela IA e pela árvore.
