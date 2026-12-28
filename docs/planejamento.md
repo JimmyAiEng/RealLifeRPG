@@ -1,7 +1,7 @@
 # Planejamento técnico
 
-Este documento descreve como o RealLifeRPG será construído.
-Ainda não há código.
+Este documento descreve como o RealLifeRPG é construído.
+A base, com banco, servidores e testes, está pronta.
 O comportamento de cada funcionalidade será definido em cenários, antes da implementação.
 Os exemplos usam o plano fictício de [`exemplos/plano-exemplo.json`](../exemplos/plano-exemplo.json).
 
@@ -26,7 +26,45 @@ No núcleo, o cálculo é separado do banco.
 Ele recebe o plano, os registros e a data de hoje, e devolve valores, pontos, conquistas e atrasos.
 Assim, a resposta de uma ferramenta e a árvore sempre usam a mesma conta.
 
-O pacote fica em `src/mapa/`, com `nucleo/`, `mcp/` e `web/`, e expõe um só comando, `mapa`.
+O pacote fica em `src/mapa/` e expõe um só comando, `mapa`.
+
+```text
+src/mapa/
+  nucleo/
+    plano/
+      dominio/          regras, sem banco
+      infraestrutura/   todo o SQL
+      aplicacao/        casos de uso e transações
+  mcp/
+  web/
+```
+
+- Cada assunto novo do núcleo segue a mesma divisão de `plano/`.
+- A aplicação usa a infraestrutura, que usa o domínio, nunca o contrário.
+- O que é comum a todos, como banco, migrações, relógio e erros, fica direto em `nucleo/`.
+- O pacote `mapa` fica entre `src` e os demais porque um pacote `mcp` direto em `src` esconderia a biblioteca `mcp`.
+
+## Modelo do plano
+
+| Item | Fica dentro de | Guarda |
+|---|---|---|
+| Plano | Nenhum | Ano |
+| Linha | Plano | Nome, descrição e peso |
+| Objetivo | Linha | Nome e descrição |
+| Indicador | Objetivo | Nome, descrição e tipo |
+| Métrica | Indicador | Início, fim e valor a alcançar |
+
+- **Tipos de indicador.**
+  `contagem` soma o que aconteceu no período.
+  `medida` usa o último valor do período e tem unidade e direção.
+- **Período.**
+  A métrica conta só o que aconteceu entre o início e o fim dela.
+- **Pesos.**
+  Os pesos das linhas somam 100%.
+  O peso da linha é dividido por igual entre os indicadores, e o do indicador, por igual entre as métricas.
+- **Estados do plano.**
+  O plano está em montagem, valendo ou encerrado.
+  Ele é encerrado sozinho no fim do ano.
 
 ## Tecnologias
 
@@ -54,13 +92,12 @@ O banco é um arquivo único na pasta de dados do sistema operacional, ou na pas
 
 | Tabela | Guarda |
 |---|---|
-| `plano` | Ano, fuso, estado e número da revisão |
-| `linha` | Nome, cor e peso percentual |
-| `objetivo` | Nome e linha |
-| `indicador` | Tipo, unidade, direção, agregação, início, pontos e regra de cálculo |
-| `meta` | Indicador, período, prazo e valor |
-| `conexao` | Origem, destino, tipo e motivo |
-| `pendencia` | Pergunta em aberto e item |
+| `revisao` | Número que aumenta a cada escrita |
+| `plano` | Ano e data da conclusão |
+| `linha` | Plano, nome, descrição e peso percentual |
+| `objetivo` | Linha, nome e descrição |
+| `indicador` | Objetivo, nome, descrição, tipo, unidade e direção |
+| `metrica` | Indicador, início, fim e valor |
 | `registro` | Valor, data do fato, data da gravação, texto original, evidência, cliente, números usados no cálculo e anulação |
 | `operacao` | Chave da operação e resposta devolvida |
 | `proposta` | Código, mudança, revisão do plano e validade |
@@ -70,13 +107,16 @@ O banco é um arquivo único na pasta de dados do sistema operacional, ou na pas
   Valor atual, pontos, conquistas e atrasos são calculados a cada leitura e nunca gravados como estado.
 - **Números exatos.**
   Valores são guardados como texto decimal e calculados como fração.
-  Isso evita que um arredondamento decida se uma meta foi alcançada.
+  Isso evita que um arredondamento decida se uma métrica foi alcançada.
 - **Anulação sem apagar.**
   O registro anulado continua no banco, com data e motivo.
 - **Repetição segura.**
   A chave da operação e o registro são gravados na mesma transação.
-- **Um plano ativo por vez.**
-  Um índice único parcial garante isso no próprio banco.
+- **Um plano valendo por vez.**
+  O estado é calculado da data da conclusão, do ano do plano e da data de hoje.
+  A regra é conferida dentro da transação de escrita.
+- **Ids nunca reaproveitados.**
+  O id de um item removido não volta a ser usado.
 - **Esquema versionado.**
   `PRAGMA user_version` indica quais migrações faltam.
 
@@ -122,7 +162,9 @@ Um passo sem implementação fez o teste falhar, como esperado.
 
 - `tests/e2e/features/` guarda um arquivo `.feature` por entrega.
 - `tests/e2e/` guarda os passos em Python.
-- `tests/nucleo/` guarda os testes do cálculo.
+- `tests/unitario/src/` espelha `src/` e guarda os testes de regra, sem banco nem disco.
+- `tests/integracao/` guarda os testes que usam o banco ou o disco.
+- `tests/estresse/` guarda os testes de volume, concorrência e falhas.
 
 Os cenários usam o sistema por fora, com cliente MCP por stdio e navegador em 1440, 720 e 375 px.
 Um arquivo `.feature` aprovado só passa a ser executado quando a implementação da sua funcionalidade começa.
@@ -143,7 +185,7 @@ Para que os cenários sejam repetíveis:
 | 2 | Registrar valores sem duplicar | 1 | `02-registrar-valores.feature` |
 | 3 | Calcular indicadores a partir de outros registros | 2 | `03-calcular-indicadores.feature` |
 | 4 | Subir o nível com evidência | 2 | `04-subir-nivel.feature` |
-| 5 | Acompanhar metas, pontos e atrasos | 2, 3 e 4 | `05-acompanhar-metas.feature` |
+| 5 | Acompanhar métricas, pontos e atrasos | 2, 3 e 4 | `05-acompanhar-metas.feature` |
 | 6 | Fazer a revisão periódica com a IA | 5 | `06-revisao-periodica.feature` |
 | 7 | Propor e confirmar mudanças no plano | 5 | `07-mudar-plano.feature` |
 | 8 | Explorar o plano como árvore | 5 | `08-explorar-arvore.feature` |
