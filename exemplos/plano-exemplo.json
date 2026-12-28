@@ -1,0 +1,518 @@
+{
+  "versao_formato": 2,
+  "plano": {
+    "ano": 2027,
+    "nome": "Plano de exemplo",
+    "pessoa": "Alex",
+    "fuso": "America/Sao_Paulo",
+    "aviso": "Dados fictícios."
+  },
+  "linhas": [
+    {
+      "id": "saude",
+      "nome": "Saúde",
+      "peso_pct": 30,
+      "cor": "#7bd88f",
+      "objetivos": [
+        {
+          "id": "condicionamento",
+          "nome": "Melhorar o condicionamento físico",
+          "indicadores": [
+            {
+              "id": "peso",
+              "nome": "Peso",
+              "tipo": "medida",
+              "unidade": "kg",
+              "direcao": "menor",
+              "agregacao": "ultimo",
+              "inicio": null,
+              "pontos": 100,
+              "metas": [
+                {
+                  "periodicidade": "trimestral",
+                  "periodo": "T2",
+                  "prazo": "2027-06-30",
+                  "valor": 85
+                },
+                {
+                  "periodicidade": "trimestral",
+                  "periodo": "T4",
+                  "prazo": "2027-12-31",
+                  "valor": 80
+                }
+              ]
+            },
+            {
+              "id": "barras",
+              "nome": "Barras seguidas",
+              "tipo": "medida",
+              "unidade": "repeticoes",
+              "direcao": "maior",
+              "agregacao": "melhor",
+              "inicio": null,
+              "pontos": 50,
+              "metas": [
+                {
+                  "periodicidade": "anual",
+                  "periodo": "A",
+                  "prazo": "2027-12-31",
+                  "valor": 10
+                }
+              ]
+            },
+            {
+              "id": "ritmo",
+              "nome": "Ritmo de corrida",
+              "tipo": "calculado",
+              "unidade": "segundos_por_km",
+              "direcao": "menor",
+              "agregacao": "melhor",
+              "inicio": 400,
+              "pontos": 100,
+              "metas": [
+                {
+                  "periodicidade": "trimestral",
+                  "periodo": "T2",
+                  "prazo": "2027-06-30",
+                  "valor": 370
+                },
+                {
+                  "periodicidade": "trimestral",
+                  "periodo": "T4",
+                  "prazo": "2027-12-31",
+                  "valor": 340
+                }
+              ],
+              "calculo": {
+                "regra": "ritmo",
+                "distancia_minima_km": 10
+              },
+              "alvo_estrito": true
+            },
+            {
+              "id": "supino",
+              "nome": "Supino em relação ao peso",
+              "tipo": "calculado",
+              "unidade": "vezes_peso_corporal",
+              "direcao": "maior",
+              "agregacao": "melhor",
+              "inicio": null,
+              "pontos": 50,
+              "metas": [
+                {
+                  "periodicidade": "anual",
+                  "periodo": "A",
+                  "prazo": "2027-12-31",
+                  "valor": 1
+                }
+              ],
+              "calculo": {
+                "regra": "razao_com_indicador",
+                "indicador": "peso"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "estudos",
+      "nome": "Estudos",
+      "peso_pct": 25,
+      "cor": "#7cc8ff",
+      "objetivos": [
+        {
+          "id": "fundamentos",
+          "nome": "Dominar fundamentos técnicos",
+          "indicadores": [
+            {
+              "id": "redes",
+              "nome": "Redes de computadores",
+              "tipo": "nivel",
+              "unidade": "nivel",
+              "direcao": "maior",
+              "agregacao": "ultimo",
+              "inicio": 0,
+              "pontos": 100,
+              "metas": [
+                {
+                  "periodicidade": "trimestral",
+                  "periodo": "T2",
+                  "prazo": "2027-06-30",
+                  "valor": 2
+                }
+              ]
+            },
+            {
+              "id": "estatistica",
+              "nome": "Estatística",
+              "tipo": "nivel",
+              "unidade": "nivel",
+              "direcao": "maior",
+              "agregacao": "ultimo",
+              "inicio": 0,
+              "pontos": 100,
+              "metas": [
+                {
+                  "periodicidade": "trimestral",
+                  "periodo": "T4",
+                  "prazo": "2027-12-31",
+                  "valor": 2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "leitura",
+          "nome": "Ler com constância",
+          "indicadores": [
+            {
+              "id": "livros",
+              "nome": "Livros lidos",
+              "tipo": "contagem",
+              "unidade": "livros",
+              "direcao": "maior",
+              "agregacao": "soma",
+              "inicio": 0,
+              "pontos": 50,
+              "metas": [
+                {
+                  "periodicidade": "mensal",
+                  "periodo": "M01",
+                  "prazo": "2027-01-31",
+                  "valor": 1
+                },
+                {
+                  "periodicidade": "mensal",
+                  "periodo": "M02",
+                  "prazo": "2027-02-28",
+                  "valor": 2
+                },
+                {
+                  "periodicidade": "mensal",
+                  "periodo": "M03",
+                  "prazo": "2027-03-31",
+                  "valor": 3
+                },
+                {
+                  "periodicidade": "mensal",
+                  "periodo": "M04",
+                  "prazo": "2027-04-30",
+                  "valor": 4
+                },
+                {
+                  "periodicidade": "mensal",
+                  "periodo": "M05",
+                  "prazo": "2027-05-31",
+                  "valor": 5
+                },
+                {
+                  "periodicidade": "mensal",
+                  "periodo": "M06",
+                  "prazo": "2027-06-30",
+                  "valor": 6
+                },
+                {
+                  "periodicidade": "mensal",
+                  "periodo": "M07",
+                  "prazo": "2027-07-31",
+                  "valor": 7
+                },
+                {
+                  "periodicidade": "mensal",
+                  "periodo": "M08",
+                  "prazo": "2027-08-31",
+                  "valor": 8
+                },
+                {
+                  "periodicidade": "mensal",
+                  "periodo": "M09",
+                  "prazo": "2027-09-30",
+                  "valor": 9
+                },
+                {
+                  "periodicidade": "mensal",
+                  "periodo": "M10",
+                  "prazo": "2027-10-31",
+                  "valor": 10
+                },
+                {
+                  "periodicidade": "mensal",
+                  "periodo": "M11",
+                  "prazo": "2027-11-30",
+                  "valor": 11
+                },
+                {
+                  "periodicidade": "mensal",
+                  "periodo": "M12",
+                  "prazo": "2027-12-31",
+                  "valor": 12
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "carreira",
+      "nome": "Carreira",
+      "peso_pct": 20,
+      "cor": "#ff9a5f",
+      "objetivos": [
+        {
+          "id": "rede",
+          "nome": "Ampliar a rede profissional",
+          "indicadores": [
+            {
+              "id": "cafes",
+              "nome": "Cafés com pessoas de outras áreas",
+              "tipo": "contagem",
+              "unidade": "cafes",
+              "direcao": "maior",
+              "agregacao": "soma",
+              "inicio": 0,
+              "pontos": 100,
+              "metas": [
+                {
+                  "periodicidade": "trimestral",
+                  "periodo": "T1",
+                  "prazo": "2027-03-31",
+                  "valor": 6
+                },
+                {
+                  "periodicidade": "trimestral",
+                  "periodo": "T2",
+                  "prazo": "2027-06-30",
+                  "valor": 12
+                },
+                {
+                  "periodicidade": "trimestral",
+                  "periodo": "T3",
+                  "prazo": "2027-09-30",
+                  "valor": 18
+                },
+                {
+                  "periodicidade": "trimestral",
+                  "periodo": "T4",
+                  "prazo": "2027-12-31",
+                  "valor": 24
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "qualificacao",
+          "nome": "Comprovar qualificação",
+          "indicadores": [
+            {
+              "id": "certificacao",
+              "nome": "Certificação obtida",
+              "tipo": "sim_nao",
+              "unidade": "sim_nao",
+              "direcao": "maior",
+              "agregacao": "fato",
+              "inicio": 0,
+              "pontos": 100,
+              "metas": [
+                {
+                  "periodicidade": "trimestral",
+                  "periodo": "T3",
+                  "prazo": "2027-09-30",
+                  "valor": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "convivio",
+      "nome": "Convívio",
+      "peso_pct": 15,
+      "cor": "#ff8fb0",
+      "objetivos": [
+        {
+          "id": "presenca",
+          "nome": "Estar mais presente para pessoas próximas",
+          "indicadores": [
+            {
+              "id": "presentes",
+              "nome": "Presentes dados",
+              "tipo": "contagem",
+              "unidade": "presentes",
+              "direcao": "maior",
+              "agregacao": "soma",
+              "inicio": 0,
+              "pontos": 80,
+              "metas": [
+                {
+                  "periodicidade": "trimestral",
+                  "periodo": "T2",
+                  "prazo": "2027-06-30",
+                  "valor": 4
+                },
+                {
+                  "periodicidade": "trimestral",
+                  "periodo": "T4",
+                  "prazo": "2027-12-31",
+                  "valor": 8
+                }
+              ],
+              "categorias": {
+                "valores": [
+                  "Ana",
+                  "Bruno",
+                  "Carla",
+                  "Davi"
+                ],
+                "maximo_por_categoria": 2
+              }
+            },
+            {
+              "id": "viagens",
+              "nome": "Viagens curtas",
+              "tipo": "contagem",
+              "unidade": "viagens",
+              "direcao": "maior",
+              "agregacao": "soma",
+              "inicio": 0,
+              "pontos": 70,
+              "metas": [
+                {
+                  "periodicidade": "semestral",
+                  "periodo": "S1",
+                  "prazo": "2027-06-30",
+                  "valor": 1
+                },
+                {
+                  "periodicidade": "semestral",
+                  "periodo": "S2",
+                  "prazo": "2027-12-31",
+                  "valor": 2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "financas",
+      "nome": "Finanças",
+      "peso_pct": 10,
+      "cor": "#f4cf5b",
+      "objetivos": [
+        {
+          "id": "reserva",
+          "nome": "Formar uma reserva",
+          "indicadores": [
+            {
+              "id": "poupanca",
+              "nome": "Parte da renda guardada",
+              "tipo": "medida",
+              "unidade": "percentual",
+              "direcao": "maior",
+              "agregacao": "ultimo",
+              "inicio": 10,
+              "pontos": 60,
+              "metas": [
+                {
+                  "periodicidade": "anual",
+                  "periodo": "A",
+                  "prazo": "2027-12-31",
+                  "valor": 20
+                }
+              ],
+              "valor_por_periodo": "trimestral"
+            },
+            {
+              "id": "trimestres-no-piso",
+              "nome": "Trimestres com 10% ou mais",
+              "tipo": "calculado",
+              "unidade": "trimestres",
+              "direcao": "maior",
+              "agregacao": "soma",
+              "inicio": 0,
+              "pontos": 40,
+              "metas": [
+                {
+                  "periodicidade": "trimestral",
+                  "periodo": "T1",
+                  "prazo": "2027-03-31",
+                  "valor": 1
+                },
+                {
+                  "periodicidade": "trimestral",
+                  "periodo": "T2",
+                  "prazo": "2027-06-30",
+                  "valor": 2
+                },
+                {
+                  "periodicidade": "trimestral",
+                  "periodo": "T3",
+                  "prazo": "2027-09-30",
+                  "valor": 3
+                },
+                {
+                  "periodicidade": "trimestral",
+                  "periodo": "T4",
+                  "prazo": "2027-12-31",
+                  "valor": 4
+                }
+              ],
+              "calculo": {
+                "regra": "contagem_de_periodos",
+                "indicador": "poupanca",
+                "condicao": "maior_ou_igual",
+                "limite": 10
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "conexoes": [
+    {
+      "de": "redes",
+      "para": "certificacao",
+      "tipo": "abre",
+      "porque": "A prova cobra o conteúdo de redes."
+    },
+    {
+      "de": "cafes@T1",
+      "para": "certificacao",
+      "tipo": "ajuda",
+      "porque": "Quem já fez a prova indica o caminho."
+    },
+    {
+      "de": "peso@T2",
+      "para": "ritmo@T4",
+      "tipo": "ajuda",
+      "porque": "Menos peso melhora o ritmo."
+    },
+    {
+      "de": "viagens@S2",
+      "para": "trimestres-no-piso@T4",
+      "tipo": "pressiona",
+      "porque": "Viagem aumenta o gasto do período."
+    }
+  ],
+  "pendencias": [
+    {
+      "id": "peso-hoje",
+      "item": "peso",
+      "pergunta": "Qual o peso de hoje?"
+    },
+    {
+      "id": "barras-hoje",
+      "item": "barras",
+      "pergunta": "Quantas barras seguidas faz hoje?"
+    }
+  ],
+  "registros": []
+}
