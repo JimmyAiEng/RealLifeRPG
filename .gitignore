@@ -22,3 +22,12 @@ referencia-visual.html
 .venv/
 __pycache__/
 .scannerwork/
+.coverage
+.coverage.*
+coverage.xml
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.import_linter_cache/
+node_modules/
+test-results/

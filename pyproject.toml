@@ -1,0 +1,99 @@
+[project]
+name = "reallife-rpg"
+version = "0.1.0"
+description = "Seu plano do ano como uma árvore de habilidades, atualizada por conversa com a IA que você já usa."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "mcp>=2.4.1,<3",
+    "platformdirs>=4.16,<5",
+    "starlette>=1.11.2,<2",
+    "uvicorn>=0.58,<1",
+]
+
+[project.scripts]
+mapa = "mapa.comando:principal"
+
+[dependency-groups]
+dev = [
+    "import-linter>=2.18,<3",
+    "mypy>=2.5,<3",
+    "playwright>=1.66.1,<2",
+    "pytest>=9.2,<10",
+    "pytest-bdd>=9.0.1,<10",
+    "pytest-cov>=7.1,<8",
+    "pytest-playwright>=0.10,<1",
+    "ruff>=0.17.8,<1",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.15,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv]
+python-preference = "only-managed"
+required-version = ">=0.13.15"
+
+[tool.uv.build-backend]
+module-name = "mapa"
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["A", "ARG", "B", "C4", "DTZ", "E", "ERA", "F", "I", "N", "PL", "PT", "PTH", "RET", "RUF", "S", "SIM", "T20", "UP", "W"]
+ignore = ["N818"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/mapa/comando.py" = ["T20"]
+"src/mapa/web/servidor.py" = ["T20"]
+"tests/**" = ["PLR2004", "S101", "S603"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]
+mypy_path = "src"
+explicit_package_bases = true
+
+[tool.importlinter]
+root_package = "mapa"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "O comando usa MCP e web, que usam o núcleo"
+type = "layers"
+layers = ["mapa.comando", "mapa.mcp | mapa.web", "mapa.nucleo"]
+
+[[tool.importlinter.contracts]]
+name = "O núcleo não conhece MCP nem HTTP"
+type = "forbidden"
+source_modules = ["mapa.nucleo"]
+forbidden_modules = ["mcp", "starlette", "uvicorn"]
+
+[[tool.importlinter.contracts]]
+name = "Só o núcleo acessa o banco"
+type = "forbidden"
+source_modules = ["mapa.comando", "mapa.mcp", "mapa.web"]
+forbidden_modules = ["sqlite3"]
+allow_indirect_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests/nucleo", "tests/e2e"]
+pythonpath = ["."]
+addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config"]
+bdd_features_base_dir = "tests/e2e/features"
+filterwarnings = [
+    "error",
+    "ignore:Session-scoped fixtures defined as instance methods:pytest.PytestRemovedIn10Warning",
+]
+
+[tool.coverage.run]
+source = ["mapa"]
+branch = true
+parallel = true
+patch = ["subprocess"]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+skip_covered = true

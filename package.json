@@ -1,0 +1,8 @@
+{
+  "name": "reallife-rpg-navegador-de-teste",
+  "private": true,
+  "description": "Instala o navegador dos testes no ambiente da Fabriquinha.",
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}

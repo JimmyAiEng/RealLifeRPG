@@ -1,0 +1,26 @@
+:root {
+  color-scheme: dark;
+  --fundo: #0b2429;
+  --texto: #f5ead2;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--fundo);
+  color: var(--texto);
+  font: 17px/1.45 "Gill Sans", "Trebuchet MS", sans-serif;
+}
+
+main {
+  padding: 16px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 32px;
+  line-height: 1.1;
+}
