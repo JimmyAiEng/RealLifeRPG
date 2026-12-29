@@ -5,6 +5,7 @@ from decimal import Decimal
 
 import pytest
 
+from mapa.nucleo.erros import ErroDoMapa
 from mapa.nucleo.plano.dominio.plano import (
     Indicador,
     Linha,
@@ -12,6 +13,8 @@ from mapa.nucleo.plano.dominio.plano import (
     Objetivo,
     Plano,
     estado,
+    exigir_montagem,
+    exigir_nenhum_valendo,
     metricas_encerradas,
     o_que_falta,
 )
@@ -35,6 +38,30 @@ def plano_com(metricas: list[Metrica]) -> Plano:
 )
 def test_estado(hoje: date, concluido: bool, esperado: str) -> None:
     assert estado(2027, hoje, concluido) == esperado
+
+
+def test_plano_em_montagem_aceita_mudanca_ate_31_de_dezembro() -> None:
+    exigir_montagem(1, 2027, date(2027, 12, 31), concluido=False)
+
+
+@pytest.mark.parametrize("concluido", [False, True])
+def test_plano_encerrado_recusa_mudanca_em_1_de_janeiro(concluido: bool) -> None:
+    hoje = date(2028, 1, 1)
+
+    with pytest.raises(ErroDoMapa, match="de 2027, foi encerrado no fim do ano"):
+        exigir_montagem(1, 2027, hoje, concluido)
+
+
+def test_plano_valendo_impede_concluir_outro_ate_31_de_dezembro() -> None:
+    planos = [(1, 2027, True), (2, 2028, False)]
+    hoje = date(2027, 12, 31)
+
+    with pytest.raises(ErroDoMapa, match="Conclua o plano 2 a partir de 01/01/2028"):
+        exigir_nenhum_valendo(2, planos, hoje)
+
+
+def test_plano_encerrado_nao_impede_concluir_outro() -> None:
+    exigir_nenhum_valendo(2, [(1, 2027, True), (2, 2028, False)], date(2028, 1, 1))
 
 
 def test_encerradas_sao_as_que_terminaram_antes_de_hoje_em_ordem_de_id() -> None:

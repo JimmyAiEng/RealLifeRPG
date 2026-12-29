@@ -14,17 +14,17 @@ NOMES_POR_ITEM_ACIMA = {
     "indicador": "SELECT id, nome FROM indicador WHERE objetivo = ?",
 }
 PLANO_DO_ITEM = {
-    "plano": "SELECT plano.id, plano.concluido_em IS NOT NULL FROM plano WHERE plano.id = ?",
-    "linha": "SELECT plano.id, plano.concluido_em IS NOT NULL FROM linha "
+    "plano": "SELECT plano.id, plano.ano, plano.concluido_em IS NOT NULL FROM plano WHERE plano.id = ?",
+    "linha": "SELECT plano.id, plano.ano, plano.concluido_em IS NOT NULL FROM linha "
     "JOIN plano ON plano.id = linha.plano WHERE linha.id = ?",
-    "objetivo": "SELECT plano.id, plano.concluido_em IS NOT NULL FROM objetivo "
+    "objetivo": "SELECT plano.id, plano.ano, plano.concluido_em IS NOT NULL FROM objetivo "
     "JOIN linha ON linha.id = objetivo.linha "
     "JOIN plano ON plano.id = linha.plano WHERE objetivo.id = ?",
-    "indicador": "SELECT plano.id, plano.concluido_em IS NOT NULL FROM indicador "
+    "indicador": "SELECT plano.id, plano.ano, plano.concluido_em IS NOT NULL FROM indicador "
     "JOIN objetivo ON objetivo.id = indicador.objetivo "
     "JOIN linha ON linha.id = objetivo.linha "
     "JOIN plano ON plano.id = linha.plano WHERE indicador.id = ?",
-    "metrica": "SELECT plano.id, plano.concluido_em IS NOT NULL FROM metrica "
+    "metrica": "SELECT plano.id, plano.ano, plano.concluido_em IS NOT NULL FROM metrica "
     "JOIN indicador ON indicador.id = metrica.indicador "
     "JOIN objetivo ON objetivo.id = indicador.objetivo "
     "JOIN linha ON linha.id = objetivo.linha "
@@ -57,10 +57,10 @@ def _inserir(conexao: sqlite3.Connection, comando: str, *campos: object) -> int:
     return cast("int", conexao.execute(comando, campos).lastrowid)
 
 
-def plano_do_item(conexao: sqlite3.Connection, item: str, identificador: int) -> tuple[int, bool] | None:
-    """O ID do plano do item e se ele foi concluído, ou nada se o item não existe."""
+def plano_do_item(conexao: sqlite3.Connection, item: str, identificador: int) -> tuple[int, int, bool] | None:
+    """O ID e o ano do plano do item e se ele foi concluído, ou nada se o item não existe."""
     encontrado = conexao.execute(PLANO_DO_ITEM[item], (identificador,)).fetchone()
-    return None if encontrado is None else (encontrado[0], bool(encontrado[1]))
+    return None if encontrado is None else (encontrado[0], encontrado[1], bool(encontrado[2]))
 
 
 def nomes_abaixo_de(conexao: sqlite3.Connection, item: str, id_do_item_acima: int) -> list[tuple[int, str]]:

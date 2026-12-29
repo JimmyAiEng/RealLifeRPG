@@ -22,7 +22,7 @@ def ver_plano(plano: object) -> dict[str, Any]:
         situacao = repositorio.plano_do_item(conexao, "plano", identificador)
     if lido is None or situacao is None:
         raise nao_existe("plano", identificador)
-    _, concluido = situacao
+    *_, concluido = situacao
     return asdict(pesos.dividir(lido)) | {
         "estado": estado(lido.ano, hoje(), concluido),
         "falta": o_que_falta(lido),

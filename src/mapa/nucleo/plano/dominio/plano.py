@@ -75,12 +75,28 @@ def estado(ano: int, hoje: date, concluido: bool) -> str:
     return VALENDO if concluido else EM_MONTAGEM
 
 
-def exigir_montagem(plano: int, concluido: bool) -> None:
-    """Recusa mudar um plano concluído."""
-    if concluido:
+def exigir_montagem(plano: int, ano: int, hoje: date, concluido: bool) -> None:
+    """Recusa mudar um plano encerrado ou concluído."""
+    situacao = estado(ano, hoje, concluido)
+    if situacao == ENCERRADO:
+        raise ErroDoMapa(
+            f"O plano {plano}, de {ano}, foi encerrado no fim do ano e só pode ser consultado.",
+            "Inicie um plano para o ano atual.",
+        )
+    if situacao == VALENDO:
         raise ErroDoMapa(
             f"O plano {plano} já foi concluído, e a montagem terminou.", "Use ver_plano para consultá-lo."
         )
+
+
+def exigir_nenhum_valendo(plano: int, planos: list[tuple[int, int, bool]], hoje: date) -> None:
+    """Recusa concluir um plano enquanto outro vale. Cada item de `planos` é ID, ano e concluído."""
+    for outro, ano, concluido in planos:
+        if estado(ano, hoje, concluido) == VALENDO:
+            raise ErroDoMapa(
+                f"O plano {outro}, de {ano}, vale até 31/12/{ano}, e só um plano vale por vez.",
+                f"Conclua o plano {plano} a partir de 01/01/{ano + 1}.",
+            )
 
 
 def metricas_encerradas(plano: Plano, hoje: date) -> list[int]:

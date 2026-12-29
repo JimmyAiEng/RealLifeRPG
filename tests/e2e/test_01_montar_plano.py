@@ -10,96 +10,14 @@ from typing import Any, cast
 import pytest
 from anyio.from_thread import BlockingPortal
 from mcp import Client
-from pytest_bdd import given, parsers, scenario, then, when
+from pytest_bdd import given, parsers, scenarios, then, when
 
 from tests.e2e.conftest import Ambiente, ConectarIA
 
 FEATURE = "01-montar-plano.feature"
 
 
-@scenario(FEATURE, "Montar um ramo completo")
-def test_montar_um_ramo_completo() -> None:
-    """CA-1 e CA-2."""
-
-
-@scenario(FEATURE, "Período que se sobrepõe a outro")
-def test_periodo_que_se_sobrepoe() -> None:
-    """CA-8."""
-
-
-@scenario(FEATURE, "Comando recusado")
-def test_comando_recusado() -> None:
-    """CA-3 a CA-7, CA-9 e CA-29."""
-
-
-@scenario(FEATURE, "Outra IA continua a montagem")
-def test_outra_ia_continua() -> None:
-    """CA-15 e CA-16."""
-
-
-@scenario(FEATURE, "Duas IAs montam o plano ao mesmo tempo")
-def test_duas_ias_ao_mesmo_tempo() -> None:
-    """CA-17."""
-
-
-@scenario(FEATURE, "Corrigir o valor de uma métrica")
-def test_corrigir_o_valor() -> None:
-    """CA-10."""
-
-
-@scenario(FEATURE, "Correção que quebra uma regra")
-def test_correcao_que_quebra_uma_regra() -> None:
-    """CA-11."""
-
-
-@scenario(FEATURE, "Remover uma linha remove o que está abaixo dela")
-def test_remover_uma_linha() -> None:
-    """CA-12."""
-
-
-@scenario(FEATURE, "ID de item removido")
-def test_id_de_item_removido() -> None:
-    """CA-13."""
-
-
-@scenario(FEATURE, "Abandonar o plano")
-def test_abandonar_o_plano() -> None:
-    """CA-14."""
-
-
-@scenario(FEATURE, "Divisão do peso")
-def test_divisao_do_peso() -> None:
-    """CA-18."""
-
-
-@scenario(FEATURE, "Pesos recusados")
-def test_pesos_recusados() -> None:
-    """CA-19 e CA-20."""
-
-
-@scenario(FEATURE, "Concluir antes do ano")
-def test_concluir_antes_do_ano() -> None:
-    """CA-21."""
-
-
-@scenario(FEATURE, "Concluir com itens faltando")
-def test_concluir_com_itens_faltando() -> None:
-    """CA-22."""
-
-
-@scenario(FEATURE, "Linha nova depois dos pesos")
-def test_linha_nova_depois_dos_pesos() -> None:
-    """CA-22."""
-
-
-@scenario(FEATURE, "Concluir com o ano em andamento")
-def test_concluir_com_o_ano_em_andamento() -> None:
-    """CA-23."""
-
-
-@scenario(FEATURE, "Montar depois de concluir")
-def test_montar_depois_de_concluir() -> None:
-    """CA-24."""
+scenarios(FEATURE)
 
 
 Resposta = dict[str, Any]
@@ -242,12 +160,12 @@ def definir_pesos_da_historia(portal: BlockingPortal, ia: Client) -> None:
     criar(portal, ia, "definir_pesos", plano=1, pesos={1: 70, 2: 30})
 
 
-def criar_linha_de_estudos(portal: BlockingPortal, ia: Client) -> int:
-    linha = criar(portal, ia, "definir_linha", plano=1, nome="Estudos", descricao="Aprender")
+def criar_linha_de_estudos(portal: BlockingPortal, ia: Client, plano: int = 1) -> tuple[int, int]:
+    linha = criar(portal, ia, "definir_linha", plano=plano, nome="Estudos", descricao="Aprender")
     objetivo = criar(
         portal, ia, "definir_objetivo", linha=linha, nome="Aprender um idioma", descricao="Falar"
     )
-    return criar(
+    indicador = criar(
         portal,
         ia,
         "definir_indicador",
@@ -256,6 +174,7 @@ def criar_linha_de_estudos(portal: BlockingPortal, ia: Client) -> int:
         descricao="Aulas feitas",
         tipo="contagem",
     )
+    return linha, indicador
 
 
 @given("o plano da história em montagem, com pesos 70 e 30")
@@ -278,8 +197,17 @@ def linha_sem_metrica(portal: BlockingPortal, ia: Client) -> None:
 
 @given('uma linha "Estudos" completa, sem peso')
 def linha_completa_sem_peso(portal: BlockingPortal, ia: Client) -> None:
-    indicador = criar_linha_de_estudos(portal, ia)
+    _, indicador = criar_linha_de_estudos(portal, ia)
     criar(portal, ia, "definir_metrica", indicador=indicador, inicio="2027-01-01", fim="2027-12-31", valor=40)
+
+
+@given("um plano de 2028 completo, com o ID 2")
+def plano_de_2028_completo(portal: BlockingPortal, ia: Client) -> None:
+    plano = criar(portal, ia, "iniciar_plano", ano=2028)
+    assert plano == 2
+    linha, indicador = criar_linha_de_estudos(portal, ia, plano)
+    criar(portal, ia, "definir_metrica", indicador=indicador, inicio="2028-01-01", fim="2028-12-31", valor=40)
+    criar(portal, ia, "definir_pesos", plano=plano, pesos={linha: 100})
 
 
 @given(parsers.parse('a data "{data}"'), target_fixture="ia")
@@ -488,6 +416,11 @@ def concluiu_sem_encerradas(respostas: list[Resposta]) -> None:
 def concluiu_com_encerradas(respostas: list[Resposta], lista: str) -> None:
     assert respostas[-1]["status"] == "success", respostas[-1]
     assert respostas[-1]["metricas_encerradas"] == [int(numero) for numero in re.findall(r"\d+", lista)]
+
+
+@then(parsers.parse('o estado é "{estado}"'))
+def estado_e(respostas: list[Resposta], estado: str) -> None:
+    assert respostas[-1]["estado"] == estado, respostas[-1]
 
 
 @then(parsers.parse('o ver_plano mostra o estado "{estado}"'))

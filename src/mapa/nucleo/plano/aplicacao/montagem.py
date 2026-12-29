@@ -35,7 +35,8 @@ def _exigir_item_em_montagem(conexao: sqlite3.Connection, item: str, identificad
     encontrado = repositorio.plano_do_item(conexao, item, identificador)
     if encontrado is None:
         raise nao_existe(item, identificador)
-    exigir_montagem(*encontrado)
+    plano, ano, concluido = encontrado
+    exigir_montagem(plano, ano, hoje(), concluido)
 
 
 def id_em_montagem(conexao: sqlite3.Connection, valor: object, item: str) -> int:

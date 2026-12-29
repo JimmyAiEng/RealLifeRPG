@@ -23,13 +23,28 @@ def banco_do_teste(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     preparar_banco()
 
 
-def criar_plano_completo() -> None:
-    montagem.iniciar_plano(2027)
-    montagem.definir_linha(1, "Carreira", "Desenvolvimento da carreira")
-    montagem.definir_objetivo(1, "Aumentar networking", "Conhecer pessoas")
-    montagem.definir_indicador(1, "Cafés", "Cafés tomados", "contagem", None, None)
-    montagem.definir_metrica(1, "2027-01-01", "2027-06-30", 12)
-    montagem.definir_pesos(1, {"1": 100})
+ENCERRADO = (
+    "O plano 1, de 2027, foi encerrado no fim do ano e só pode ser consultado. "
+    "Inicie um plano para o ano atual."
+)
+COMANDOS_DE_MONTAGEM: list[Callable[[], object]] = [
+    lambda: conclusao.concluir_plano(1),
+    lambda: montagem.definir_objetivo(1, "Outro", "Outro"),
+    lambda: montagem.definir_indicador(1, "Outro", "Outro", "contagem", None, None),
+    lambda: montagem.definir_metrica(1, "2027-07-01", "2027-12-31", 3),
+    lambda: montagem.corrigir_item("linha", 1, {"nome": "Outro"}),
+    lambda: montagem.remover_item("indicador", 1),
+]
+
+
+def criar_plano_completo(ano: int = 2027) -> int:
+    plano = montagem.iniciar_plano(ano)
+    linha = montagem.definir_linha(plano, "Carreira", "Desenvolvimento da carreira")
+    objetivo = montagem.definir_objetivo(linha, "Aumentar networking", "Conhecer pessoas")
+    indicador = montagem.definir_indicador(objetivo, "Cafés", "Cafés tomados", "contagem", None, None)
+    montagem.definir_metrica(indicador, f"{ano}-01-01", f"{ano}-06-30", 12)
+    montagem.definir_pesos(plano, {str(linha): 100})
+    return plano
 
 
 def mensagem_da_recusa(comando: Callable[[], object]) -> str:
@@ -82,17 +97,7 @@ def test_metrica_que_termina_hoje_nao_esta_encerrada(monkeypatch: pytest.MonkeyP
     assert consulta.ver_plano(1)["estado"] == "valendo"
 
 
-@pytest.mark.parametrize(
-    "comando",
-    [
-        lambda: conclusao.concluir_plano(1),
-        lambda: montagem.definir_objetivo(1, "Outro", "Outro"),
-        lambda: montagem.definir_indicador(1, "Outro", "Outro", "contagem", None, None),
-        lambda: montagem.definir_metrica(1, "2027-07-01", "2027-12-31", 3),
-        lambda: montagem.corrigir_item("linha", 1, {"nome": "Outro"}),
-        lambda: montagem.remover_item("indicador", 1),
-    ],
-)
+@pytest.mark.parametrize("comando", COMANDOS_DE_MONTAGEM)
 def test_plano_concluido_nao_muda(comando: Callable[[], object]) -> None:
     criar_plano_completo()
     conclusao.concluir_plano(1)
@@ -100,6 +105,48 @@ def test_plano_concluido_nao_muda(comando: Callable[[], object]) -> None:
 
     assert mensagem_da_recusa(comando) == MONTAGEM_TERMINOU
     assert revisao() == antes
+
+
+@pytest.mark.parametrize("concluido", [False, True])
+@pytest.mark.parametrize("comando", COMANDOS_DE_MONTAGEM)
+def test_plano_encerrado_nao_muda(
+    monkeypatch: pytest.MonkeyPatch, comando: Callable[[], object], concluido: bool
+) -> None:
+    criar_plano_completo()
+    if concluido:
+        conclusao.concluir_plano(1)
+    fixar_data(monkeypatch, "2028-01-01")
+    antes = revisao()
+
+    assert mensagem_da_recusa(comando) == ENCERRADO
+    assert revisao() == antes
+
+
+def test_plano_em_montagem_encerrado_nao_bloqueia_o_ano_novo(monkeypatch: pytest.MonkeyPatch) -> None:
+    criar_plano_completo()
+    fixar_data(monkeypatch, "2028-01-01")
+
+    assert montagem.iniciar_plano(2028) == 2
+    assert consulta.ver_plano(1)["estado"] == "encerrado"
+
+
+def test_o_plano_do_ano_seguinte_so_conclui_depois_da_virada(monkeypatch: pytest.MonkeyPatch) -> None:
+    criar_plano_completo()
+    conclusao.concluir_plano(1)
+    criar_plano_completo(2028)
+    fixar_data(monkeypatch, "2027-12-31")
+    antes = revisao()
+
+    assert mensagem_da_recusa(lambda: conclusao.concluir_plano(2)) == (
+        "O plano 1, de 2027, vale até 31/12/2027, e só um plano vale por vez. "
+        "Conclua o plano 2 a partir de 01/01/2028."
+    )
+    assert revisao() == antes
+
+    fixar_data(monkeypatch, "2028-01-01")
+
+    assert conclusao.concluir_plano(2) == {"id": 2, "metricas_encerradas": []}
+    assert consulta.ver_plano(2)["estado"] == "valendo"
 
 
 def test_iniciar_o_ano_de_um_plano_concluido() -> None:
