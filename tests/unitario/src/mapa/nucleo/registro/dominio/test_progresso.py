@@ -104,6 +104,11 @@ def test_medida_sem_registro_no_periodo_nao_tem_atual_mesmo_ja_no_alvo() -> None
         (Fraction(1, 2000), "0,05%"),
         (Fraction(99999, 100000), "99,99%"),
         (Fraction(1), "100%"),
+        (Fraction(-9375, 1_000_000), "-0,93%"),
+        (Fraction(-1, 40), "-2,5%"),
+        (Fraction(-1, 100), "-1%"),
+        (Fraction(-1, 2000), "-0,05%"),
+        (Fraction(-1, 1_000_000), "0%"),
     ],
 )
 def test_texto_do_progresso_trunca_em_duas_casas(fracao: Fraction, texto: str) -> None:
