@@ -77,6 +77,31 @@ def test_pesos_recusados() -> None:
     """CA-19 e CA-20."""
 
 
+@scenario(FEATURE, "Concluir antes do ano")
+def test_concluir_antes_do_ano() -> None:
+    """CA-21."""
+
+
+@scenario(FEATURE, "Concluir com itens faltando")
+def test_concluir_com_itens_faltando() -> None:
+    """CA-22."""
+
+
+@scenario(FEATURE, "Linha nova depois dos pesos")
+def test_linha_nova_depois_dos_pesos() -> None:
+    """CA-22."""
+
+
+@scenario(FEATURE, "Concluir com o ano em andamento")
+def test_concluir_com_o_ano_em_andamento() -> None:
+    """CA-23."""
+
+
+@scenario(FEATURE, "Montar depois de concluir")
+def test_montar_depois_de_concluir() -> None:
+    """CA-24."""
+
+
 Resposta = dict[str, Any]
 
 PERIODOS = (("2027-01-01", "2027-06-30"), ("2027-07-01", "2027-12-31"))
@@ -211,6 +236,56 @@ def banco_vazio(ambiente: Ambiente, pasta: Path, data: str) -> None:
 def historia_sem_pesos(portal: BlockingPortal, ia: Client) -> Resposta:
     montar_historia(portal, ia)
     return ver_plano(portal, ia)
+
+
+def definir_pesos_da_historia(portal: BlockingPortal, ia: Client) -> None:
+    criar(portal, ia, "definir_pesos", plano=1, pesos={1: 70, 2: 30})
+
+
+def criar_linha_de_estudos(portal: BlockingPortal, ia: Client) -> int:
+    linha = criar(portal, ia, "definir_linha", plano=1, nome="Estudos", descricao="Aprender")
+    objetivo = criar(
+        portal, ia, "definir_objetivo", linha=linha, nome="Aprender um idioma", descricao="Falar"
+    )
+    return criar(
+        portal,
+        ia,
+        "definir_indicador",
+        objetivo=objetivo,
+        nome="Aulas",
+        descricao="Aulas feitas",
+        tipo="contagem",
+    )
+
+
+@given("o plano da história em montagem, com pesos 70 e 30")
+def historia_com_pesos(portal: BlockingPortal, ia: Client) -> None:
+    montar_historia(portal, ia)
+    definir_pesos_da_historia(portal, ia)
+
+
+@given("o plano da história concluído", target_fixture="plano_anterior")
+def historia_concluida(portal: BlockingPortal, ia: Client) -> Resposta:
+    historia_com_pesos(portal, ia)
+    criar(portal, ia, "concluir_plano", plano=1)
+    return ver_plano(portal, ia)
+
+
+@given('uma linha "Estudos" com o objetivo "Aprender um idioma" e o indicador "Aulas", sem métrica')
+def linha_sem_metrica(portal: BlockingPortal, ia: Client) -> None:
+    criar_linha_de_estudos(portal, ia)
+
+
+@given('uma linha "Estudos" completa, sem peso')
+def linha_completa_sem_peso(portal: BlockingPortal, ia: Client) -> None:
+    indicador = criar_linha_de_estudos(portal, ia)
+    criar(portal, ia, "definir_metrica", indicador=indicador, inicio="2027-01-01", fim="2027-12-31", valor=40)
+
+
+@given(parsers.parse('a data "{data}"'), target_fixture="ia")
+def ia_em_outra_data(conectar_ia: ConectarIA, data: str) -> Iterator[Client]:
+    with conectar_ia(hoje=data) as ia:
+        yield ia
 
 
 @given("uma nova IA conectada", target_fixture="nova_ia")
@@ -371,7 +446,8 @@ def resposta_tem_status(respostas: list[Resposta], status: str) -> None:
 
 @then(parsers.parse('a mensagem é "{mensagem}"'))
 def mensagem_e(respostas: list[Resposta], mensagem: str) -> None:
-    assert respostas[-1] == {"status": "error", "mensagem": mensagem}
+    sem_a_lista = {campo: valor for campo, valor in respostas[-1].items() if campo != "falta"}
+    assert sem_a_lista == {"status": "error", "mensagem": mensagem}
 
 
 @then("o plano continua como estava")
@@ -379,11 +455,8 @@ def plano_como_estava(portal: BlockingPortal, ia: Client, plano_anterior: Respos
     assert ver_plano(portal, ia) == plano_anterior
 
 
-@then(
-    "o ver_plano do plano 1 mostra 2 linhas, 4 objetivos, 8 indicadores e 16 métricas, com os IDs",
-    target_fixture="plano_visto",
-)
-def mostra_a_historia(portal: BlockingPortal, nova_ia: Client) -> Resposta:
+@then("o ver_plano do plano 1 mostra 2 linhas, 4 objetivos, 8 indicadores e 16 métricas, com os IDs")
+def mostra_a_historia(portal: BlockingPortal, nova_ia: Client, respostas: list[Resposta]) -> None:
     plano = ver_plano(portal, nova_ia)
     ids = {nivel: [item["id"] for item in lista] for nivel, lista in itens(plano).items()}
     assert ids == {
@@ -392,12 +465,34 @@ def mostra_a_historia(portal: BlockingPortal, nova_ia: Client) -> Resposta:
         "indicadores": list(range(1, 9)),
         "metricas": list(range(1, 17)),
     }
-    return plano
+    respostas.append(plano)
 
 
 @then(parsers.parse('o que falta é "{falta}"'))
-def o_que_falta_e(plano_visto: Resposta, falta: str) -> None:
-    assert plano_visto["falta"] == [falta]
+def o_que_falta_e(respostas: list[Resposta], falta: str) -> None:
+    assert respostas[-1]["falta"] == [falta]
+
+
+@then("o que falta é:")
+def o_que_falta_em_lista(respostas: list[Resposta], datatable: list[list[str]]) -> None:
+    assert respostas[-1]["falta"] == [falta for (falta,) in datatable]
+
+
+@then('a resposta tem status "success" e nenhuma métrica encerrada')
+def concluiu_sem_encerradas(respostas: list[Resposta]) -> None:
+    assert respostas[-1]["status"] == "success", respostas[-1]
+    assert respostas[-1]["metricas_encerradas"] == []
+
+
+@then(parsers.parse('a resposta tem status "success" e as métricas encerradas {lista}'))
+def concluiu_com_encerradas(respostas: list[Resposta], lista: str) -> None:
+    assert respostas[-1]["status"] == "success", respostas[-1]
+    assert respostas[-1]["metricas_encerradas"] == [int(numero) for numero in re.findall(r"\d+", lista)]
+
+
+@then(parsers.parse('o ver_plano mostra o estado "{estado}"'))
+def mostra_o_estado(portal: BlockingPortal, ia: Client, estado: str) -> None:
+    assert ver_plano(portal, ia)["estado"] == estado
 
 
 def como_na_tabela(pesos: set[float]) -> set[str]:

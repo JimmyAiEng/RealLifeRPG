@@ -1,0 +1,112 @@
+"""Conclusão do plano com o banco real."""
+
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+
+from mapa.nucleo.banco import preparar_banco, revisao_atual, transacao_de_leitura
+from mapa.nucleo.erros import ErroDoMapa
+from mapa.nucleo.plano.aplicacao import conclusao, consulta, montagem
+
+MONTAGEM_TERMINOU = "O plano 1 já foi concluído, e a montagem terminou. Use ver_plano para consultá-lo."
+
+
+def fixar_data(monkeypatch: pytest.MonkeyPatch, data: str) -> None:
+    monkeypatch.setenv("MAPA_AGORA", f"{data}T12:00:00-03:00")
+
+
+@pytest.fixture(autouse=True)
+def banco_do_teste(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MAPA_DADOS", str(tmp_path))
+    fixar_data(monkeypatch, "2026-12-29")
+    preparar_banco()
+
+
+def criar_plano_completo() -> None:
+    montagem.iniciar_plano(2027)
+    montagem.definir_linha(1, "Carreira", "Desenvolvimento da carreira")
+    montagem.definir_objetivo(1, "Aumentar networking", "Conhecer pessoas")
+    montagem.definir_indicador(1, "Cafés", "Cafés tomados", "contagem", None, None)
+    montagem.definir_metrica(1, "2027-01-01", "2027-06-30", 12)
+    montagem.definir_pesos(1, {"1": 100})
+
+
+def mensagem_da_recusa(comando: Callable[[], object]) -> str:
+    with pytest.raises(ErroDoMapa) as recusa:
+        comando()
+    return f"{recusa.value.o_que_faltou} {recusa.value.como_corrigir}"
+
+
+def falta_para_concluir() -> list[str]:
+    with pytest.raises(conclusao.PlanoIncompleto) as recusa:
+        conclusao.concluir_plano(1)
+    return recusa.value.falta
+
+
+def revisao() -> int:
+    with transacao_de_leitura() as conexao:
+        return revisao_atual(conexao)
+
+
+def test_plano_sem_linhas_nao_conclui() -> None:
+    montagem.iniciar_plano(2027)
+
+    assert falta_para_concluir() == [
+        "O plano 1 não tem linha. Defina uma linha.",
+        "Definir os pesos das linhas.",
+    ]
+    assert consulta.ver_plano(1)["estado"] == "em montagem"
+
+
+def test_item_sem_item_abaixo_impede_a_conclusao() -> None:
+    montagem.iniciar_plano(2027)
+    montagem.definir_linha(1, "Carreira", "Desenvolvimento da carreira")
+    montagem.definir_linha(1, "Pessoal", "Qualidade de vida")
+    montagem.definir_objetivo(2, "Ter lazer", "Descansar")
+    montagem.definir_pesos(1, {"1": 50, "2": 50})
+    antes = revisao()
+
+    assert falta_para_concluir() == [
+        "A linha 1, Carreira, não tem objetivo. Defina um objetivo ou remova a linha.",
+        "O objetivo 1, Ter lazer, não tem indicador. Defina um indicador ou remova o objetivo.",
+    ]
+    assert revisao() == antes
+
+
+def test_metrica_que_termina_hoje_nao_esta_encerrada(monkeypatch: pytest.MonkeyPatch) -> None:
+    criar_plano_completo()
+    fixar_data(monkeypatch, "2027-06-30")
+
+    assert conclusao.concluir_plano(1) == {"id": 1, "metricas_encerradas": []}
+    assert consulta.ver_plano(1)["estado"] == "valendo"
+
+
+@pytest.mark.parametrize(
+    "comando",
+    [
+        lambda: conclusao.concluir_plano(1),
+        lambda: montagem.definir_objetivo(1, "Outro", "Outro"),
+        lambda: montagem.definir_indicador(1, "Outro", "Outro", "contagem", None, None),
+        lambda: montagem.definir_metrica(1, "2027-07-01", "2027-12-31", 3),
+        lambda: montagem.corrigir_item("linha", 1, {"nome": "Outro"}),
+        lambda: montagem.remover_item("indicador", 1),
+    ],
+)
+def test_plano_concluido_nao_muda(comando: Callable[[], object]) -> None:
+    criar_plano_completo()
+    conclusao.concluir_plano(1)
+    antes = revisao()
+
+    assert mensagem_da_recusa(comando) == MONTAGEM_TERMINOU
+    assert revisao() == antes
+
+
+def test_iniciar_o_ano_de_um_plano_concluido() -> None:
+    criar_plano_completo()
+    conclusao.concluir_plano(1)
+
+    assert mensagem_da_recusa(lambda: montagem.iniciar_plano(2027)) == (
+        "O plano de 2027 já foi concluído, com o ID 1. Use ver_plano para consultá-lo."
+    )
+    assert montagem.iniciar_plano(2028) == 2

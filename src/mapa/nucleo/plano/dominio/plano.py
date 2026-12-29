@@ -5,7 +5,10 @@ from datetime import date
 from decimal import Decimal
 from fractions import Fraction
 
+from mapa.nucleo.erros import ErroDoMapa
+
 EM_MONTAGEM = "em montagem"
+VALENDO = "valendo"
 ENCERRADO = "encerrado"
 TOTAL_DOS_PESOS = Decimal(100)
 
@@ -65,9 +68,31 @@ class Plano:
     linhas: list[Linha]
 
 
-def estado(ano: int, hoje: date) -> str:
-    """Em montagem até o fim do ano do plano, e encerrado depois."""
-    return ENCERRADO if ano < hoje.year else EM_MONTAGEM
+def estado(ano: int, hoje: date, concluido: bool) -> str:
+    """Em montagem ou valendo até o fim do ano do plano, e encerrado depois."""
+    if ano < hoje.year:
+        return ENCERRADO
+    return VALENDO if concluido else EM_MONTAGEM
+
+
+def exigir_montagem(plano: int, concluido: bool) -> None:
+    """Recusa mudar um plano concluído."""
+    if concluido:
+        raise ErroDoMapa(
+            f"O plano {plano} já foi concluído, e a montagem terminou.", "Use ver_plano para consultá-lo."
+        )
+
+
+def metricas_encerradas(plano: Plano, hoje: date) -> list[int]:
+    """Os IDs das métricas cujo período já terminou."""
+    return sorted(
+        metrica.id
+        for linha in plano.linhas
+        for objetivo in linha.objetivos
+        for indicador in objetivo.indicadores
+        for metrica in indicador.metricas
+        if metrica.fim < hoje
+    )
 
 
 def _pesos_completos(linhas: list[Linha]) -> bool:
@@ -75,15 +100,32 @@ def _pesos_completos(linhas: list[Linha]) -> bool:
     return None not in pesos and sum(filter(None, pesos)) == TOTAL_DOS_PESOS
 
 
-def o_que_falta(plano: Plano) -> list[str]:
-    """O que impede o plano de ser concluído."""
+def _itens_sem_item_abaixo(plano: Plano) -> list[str]:
+    if not plano.linhas:
+        return [f"O plano {plano.id} não tem linha. Defina uma linha."]
+    objetivos = [objetivo for linha in plano.linhas for objetivo in linha.objetivos]
+    sem_objetivo = [
+        f"A linha {linha.id}, {linha.nome}, não tem objetivo. Defina um objetivo ou remova a linha."
+        for linha in plano.linhas
+        if not linha.objetivos
+    ]
+    sem_indicador = [
+        f"O objetivo {objetivo.id}, {objetivo.nome}, não tem indicador. "
+        "Defina um indicador ou remova o objetivo."
+        for objetivo in objetivos
+        if not objetivo.indicadores
+    ]
     sem_metrica = [
         f"O indicador {indicador.id}, {indicador.nome}, não tem métrica. "
         "Defina uma métrica ou remova o indicador."
-        for linha in plano.linhas
-        for objetivo in linha.objetivos
+        for objetivo in objetivos
         for indicador in objetivo.indicadores
         if not indicador.metricas
     ]
+    return sem_objetivo + sem_indicador + sem_metrica
+
+
+def o_que_falta(plano: Plano) -> list[str]:
+    """O que impede o plano de ser concluído: os itens primeiro, os pesos por último."""
     sem_pesos = [] if _pesos_completos(plano.linhas) else ["Definir os pesos das linhas."]
-    return sem_metrica + sem_pesos
+    return _itens_sem_item_abaixo(plano) + sem_pesos
