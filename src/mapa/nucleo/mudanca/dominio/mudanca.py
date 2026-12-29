@@ -5,7 +5,15 @@ from dataclasses import dataclass
 from datetime import date
 
 from mapa.nucleo.erros import ErroDoMapa
-from mapa.nucleo.plano.dominio.plano import Indicador, Linha, Metrica, Objetivo, Plano
+from mapa.nucleo.plano.dominio.plano import (
+    Indicador,
+    Linha,
+    Metrica,
+    Objetivo,
+    Plano,
+    com_intermediarios,
+    indicadores_dos,
+)
 from mapa.nucleo.plano.dominio.validacao import LIMITE_DO_MOTIVO, milhar
 
 CAMPOS_NO_HISTORICO = {
@@ -49,13 +57,9 @@ def motivo(informado: object, plano: int) -> str:
 
 def _itens(plano: Plano) -> Iterator[tuple[str, Item, list[Indicador]]]:
     for linha in plano.linhas:
-        yield (
-            "linha",
-            linha,
-            [indicador for objetivo in linha.objetivos for indicador in objetivo.indicadores],
-        )
-        for objetivo in linha.objetivos:
-            yield "objetivo", objetivo, objetivo.indicadores
+        yield "linha", linha, indicadores_dos(linha.objetivos)
+        for objetivo in com_intermediarios(linha.objetivos):
+            yield "objetivo", objetivo, indicadores_dos([objetivo])
             for indicador in objetivo.indicadores:
                 yield "indicador", indicador, [indicador]
                 for metrica in indicador.metricas:
@@ -115,7 +119,7 @@ def exigir_removivel(plano: Plano, tipo: str) -> None:
 def exigir_linhas_com_metrica(plano: Plano) -> None:
     """Os pesos só mudam quando toda linha tem alguma métrica."""
     for linha in plano.linhas:
-        if not any(indicador.metricas for objetivo in linha.objetivos for indicador in objetivo.indicadores):
+        if not any(indicador.metricas for indicador in indicadores_dos(linha.objetivos)):
             raise ErroDoMapa(
                 f"A linha {linha.id}, {linha.nome}, ainda não tem métrica.",
                 "Complete ou remova a linha antes de definir os pesos.",

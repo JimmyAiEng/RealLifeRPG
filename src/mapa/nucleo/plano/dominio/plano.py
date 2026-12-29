@@ -1,5 +1,6 @@
 """O plano e os itens, o estado dele e o que falta para concluir."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
@@ -40,12 +41,13 @@ class Indicador:
 
 @dataclass(frozen=True)
 class Objetivo:
-    """O que se quer alcançar numa linha."""
+    """O que se quer alcançar numa linha. Os intermediários são as etapas que levam a ele."""
 
     id: int
     nome: str
     descricao: str
     indicadores: list[Indicador] = field(default_factory=list)
+    intermediarios: list["Objetivo"] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -66,6 +68,22 @@ class Plano:
     id: int
     ano: int
     linhas: list[Linha]
+
+
+def com_intermediarios(objetivos: Iterable[Objetivo]) -> list[Objetivo]:
+    """Os objetivos, cada um seguido dos intermediários que levam a ele, em todos os níveis."""
+    encontrados = []
+    pendentes = [*objetivos][::-1]
+    while pendentes:
+        objetivo = pendentes.pop()
+        encontrados.append(objetivo)
+        pendentes.extend(reversed(objetivo.intermediarios))
+    return encontrados
+
+
+def indicadores_dos(objetivos: Iterable[Objetivo]) -> list[Indicador]:
+    """Os indicadores dos objetivos e dos intermediários deles."""
+    return [indicador for objetivo in com_intermediarios(objetivos) for indicador in objetivo.indicadores]
 
 
 def estado(ano: int, hoje: date, concluido: bool) -> str:
@@ -115,8 +133,7 @@ def metricas_encerradas(plano: Plano, hoje: date) -> list[int]:
     return sorted(
         metrica.id
         for linha in plano.linhas
-        for objetivo in linha.objetivos
-        for indicador in objetivo.indicadores
+        for indicador in indicadores_dos(linha.objetivos)
         for metrica in indicador.metricas
         if metrica.fim < hoje
     )
@@ -133,7 +150,7 @@ Falta = tuple[str, int, str]
 def _itens_sem_item_abaixo(plano: Plano) -> list[Falta]:
     if not plano.linhas:
         return [("plano", plano.id, f"O plano {plano.id} não tem linha. Defina uma linha.")]
-    objetivos = [objetivo for linha in plano.linhas for objetivo in linha.objetivos]
+    objetivos = [objetivo for linha in plano.linhas for objetivo in com_intermediarios(linha.objetivos)]
     sem_objetivo = [
         (
             "linha",

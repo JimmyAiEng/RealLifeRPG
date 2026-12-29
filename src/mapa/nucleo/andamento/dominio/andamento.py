@@ -10,7 +10,7 @@ from datetime import date, timedelta
 from fractions import Fraction
 from typing import Any
 
-from mapa.nucleo.plano.dominio.plano import Indicador, Linha, Metrica, Plano
+from mapa.nucleo.plano.dominio.plano import Indicador, Linha, Metrica, Plano, indicadores_dos
 from mapa.nucleo.registro.dominio.progresso import Progresso, Registro, calcular, texto_do_progresso
 
 Registros = Mapping[int, Sequence[Registro]]
@@ -33,7 +33,7 @@ def _metas(indicadores: Sequence[Indicador]) -> list[_Meta]:
 
 
 def _metas_da_linha(linha: Linha) -> list[_Meta]:
-    return _metas([indicador for objetivo in linha.objetivos for indicador in objetivo.indicadores])
+    return _metas(indicadores_dos(linha.objetivos))
 
 
 def _metas_por_linha(plano: Plano) -> list[tuple[Linha, list[_Meta]]]:

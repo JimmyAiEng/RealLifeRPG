@@ -60,6 +60,9 @@ MARCACAO = {
 MARCACAO_DO_QUE_ESTA_ABAIXO = (
     "UPDATE objetivo SET removido_em = ? WHERE removido_em IS NULL "
     "AND linha IN (SELECT id FROM linha WHERE removido_em IS NOT NULL)",
+    "WITH RECURSIVE fora (id) AS (SELECT id FROM objetivo WHERE removido_em IS NOT NULL "
+    "UNION SELECT objetivo.id FROM objetivo JOIN fora ON objetivo.leva_a = fora.id) "
+    "UPDATE objetivo SET removido_em = ? WHERE removido_em IS NULL AND id IN (SELECT id FROM fora)",
     "UPDATE indicador SET removido_em = ? WHERE removido_em IS NULL "
     "AND objetivo IN (SELECT id FROM objetivo WHERE removido_em IS NOT NULL)",
     "UPDATE metrica SET removido_em = ? WHERE removido_em IS NULL "
@@ -196,10 +199,12 @@ def inserir_linha(conexao: sqlite3.Connection, plano: int, nome: str, descricao:
     return _inserir(conexao, comando, plano, nome, descricao)
 
 
-def inserir_objetivo(conexao: sqlite3.Connection, linha: int, nome: str, descricao: str) -> int:
-    """Grava um objetivo na linha."""
-    comando = "INSERT INTO objetivo (linha, nome, descricao) VALUES (?, ?, ?)"
-    return _inserir(conexao, comando, linha, nome, descricao)
+def inserir_objetivo(
+    conexao: sqlite3.Connection, linha: int, leva_a: int | None, nome: str, descricao: str
+) -> int:
+    """Grava um objetivo na linha. O intermediário guarda também o objetivo a que ele leva."""
+    comando = "INSERT INTO objetivo (linha, leva_a, nome, descricao) VALUES (?, ?, ?, ?)"
+    return _inserir(conexao, comando, linha, leva_a, nome, descricao)
 
 
 def inserir_indicador(  # noqa: PLR0913, PLR0917
@@ -273,20 +278,27 @@ def ler_plano(conexao: sqlite3.Connection, identificador: int) -> Plano | None:
         indicadores[objetivo].append(
             Indicador(id_do_indicador, nome, descricao, tipo, unidade, direcao, metricas[id_do_indicador])
         )
-    objetivos: defaultdict[int, list[Objetivo]] = defaultdict(list)
-    for linha, id_do_objetivo, nome, descricao in conexao.execute(
-        "SELECT objetivo.linha, objetivo.id, objetivo.nome, objetivo.descricao FROM objetivo "
+    finais: defaultdict[int, list[Objetivo]] = defaultdict(list)
+    intermediarios: defaultdict[int, list[Objetivo]] = defaultdict(list)
+    for linha, leva_a, id_do_objetivo, nome, descricao in conexao.execute(
+        "SELECT objetivo.linha, objetivo.leva_a, objetivo.id, objetivo.nome, objetivo.descricao "
+        "FROM objetivo "
         "JOIN linha ON linha.id = objetivo.linha "
         "WHERE linha.plano = ? AND objetivo.removido_em IS NULL ORDER BY objetivo.id",
         (identificador,),
     ):
-        objetivos[linha].append(Objetivo(id_do_objetivo, nome, descricao, indicadores[id_do_objetivo]))
+        irmaos = finais[linha] if leva_a is None else intermediarios[leva_a]
+        irmaos.append(
+            Objetivo(
+                id_do_objetivo, nome, descricao, indicadores[id_do_objetivo], intermediarios[id_do_objetivo]
+            )
+        )
     linhas = [
         Linha(
             id_da_linha,
             nome,
             descricao,
-            objetivos[id_da_linha],
+            finais[id_da_linha],
             None if peso is None else Decimal(peso),
         )
         for id_da_linha, nome, descricao, peso in conexao.execute(

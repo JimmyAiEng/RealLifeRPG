@@ -7,7 +7,7 @@ from contextlib import closing
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import anyio
 import pytest
@@ -52,7 +52,8 @@ def banco_do_teste(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 def gravar_plano_concluido(conexao: sqlite3.Connection) -> None:
     plano = repositorio.inserir_plano(conexao, 2027)
     linha = repositorio.inserir_linha(conexao, plano, "Pessoal", "Vida pessoal")
-    objetivo = repositorio.inserir_objetivo(conexao, linha, "Descansar", "Descansar")
+    comando = "INSERT INTO objetivo (linha, nome, descricao) VALUES (?, 'Descansar', 'Descansar')"
+    objetivo = cast("int", conexao.execute(comando, (linha,)).lastrowid)
     indicador = repositorio.inserir_indicador(
         conexao, objetivo, "Cafés", "Cafés tomados", "contagem", None, None
     )
@@ -373,3 +374,32 @@ def test_motivo_com_cara_de_json_e_guardado_como_veio(motivo: str) -> None:
     anyio.run(servidor.call_tool, "corrigir_item", envio)
 
     assert [mudanca["motivo"] for mudanca in mudancas()] == [motivo]
+
+
+def test_etapa_criada_e_removida_com_o_plano_valendo() -> None:
+    plano_valendo()
+    etapa = mudar.definir_objetivo(None, "Conversar mais", "Puxar conversa", "Ir por etapas", 1)
+    anterior = mudar.definir_objetivo(None, "Cumprimentar", "Dizer bom dia", "Ir por etapas", etapa)
+    indicador = mudar.definir_indicador(anterior, "Dias", "Dias", "contagem", None, None, "Medir a etapa")
+    mudar.definir_metrica(indicador, "2027-07-01", "2027-09-30", 30, "Medir a etapa")
+    registrar_valor(indicador, "2027-07-05", 1, "Dei bom dia")
+
+    resposta = mudar.remover_item("objetivo", etapa, "Não preciso mais da etapa")
+
+    assert resposta == {"removidos": {"objetivos": 2, "indicadores": 1, "metricas": 1}, "registros": 1}
+    linhas = consulta_do_plano.ver_plano(1)["linhas"]
+    assert [objetivo["id"] for objetivo in linhas[0]["objetivos"]] == [1]
+    assert linhas[0]["objetivos"][0]["intermediarios"] == []
+    assert [mudanca["item"] for mudanca in consulta.ver_mudancas(1)["mudancas"]] == [
+        "objetivo 2, Conversar mais",
+        "objetivo 3, Cumprimentar",
+        "indicador 2, Dias",
+        "métrica 3, de Dias",
+        "objetivo 2, Conversar mais",
+    ]
+
+
+def test_etapa_no_plano_valendo_pede_motivo() -> None:
+    plano_valendo()
+    with pytest.raises(ErroDoMapa, match="toda mudança precisa de um motivo"):
+        mudar.definir_objetivo(None, "Conversar mais", "Puxar conversa", None, 1)

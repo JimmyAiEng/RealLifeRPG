@@ -1,6 +1,7 @@
-"""Confere os pesos das linhas e os divide por igual entre o que está abaixo delas."""
+"""Confere os pesos das linhas e os divide entre o que está abaixo delas."""
 
 import re
+from dataclasses import replace
 from decimal import Decimal
 from fractions import Fraction
 from typing import cast
@@ -10,9 +11,9 @@ from mapa.nucleo.plano.dominio.plano import (
     TOTAL_DOS_PESOS,
     Indicador,
     Linha,
-    Metrica,
     Objetivo,
     Plano,
+    indicadores_dos,
 )
 
 CHAVE_DE_LINHA = re.compile(r"[0-9]{1,19}")
@@ -100,41 +101,42 @@ def conferir(informados: object, plano: int, linhas: dict[int, str]) -> dict[int
 def _indicador_dividido(indicador: Indicador, peso: Fraction) -> Indicador:
     if not indicador.metricas:
         return indicador
-    metricas = [
-        Metrica(metrica.id, metrica.inicio, metrica.fim, metrica.valor, peso / len(indicador.metricas))
-        for metrica in indicador.metricas
-    ]
-    return Indicador(
-        indicador.id,
-        indicador.nome,
-        indicador.descricao,
-        indicador.tipo,
-        indicador.unidade,
-        indicador.direcao,
-        metricas,
-        peso,
+    da_metrica = peso / len(indicador.metricas)
+    metricas = [replace(metrica, peso=da_metrica) for metrica in indicador.metricas]
+    return replace(indicador, metricas=metricas, peso=peso)
+
+
+def _quantos_contam(objetivo: Objetivo) -> int:
+    return sum(bool(indicador.metricas) for indicador in indicadores_dos([objetivo]))
+
+
+def _com_peso_por_indicador(objetivo: Objetivo, peso: Fraction) -> Objetivo:
+    return replace(
+        objetivo,
+        indicadores=[_indicador_dividido(indicador, peso) for indicador in objetivo.indicadores],
+        intermediarios=[_com_peso_por_indicador(etapa, peso) for etapa in objetivo.intermediarios],
     )
+
+
+def _objetivo_dividido(objetivo: Objetivo, peso: Fraction) -> Objetivo:
+    quantos_indicadores = _quantos_contam(objetivo)
+    return _com_peso_por_indicador(objetivo, peso / quantos_indicadores) if quantos_indicadores else objetivo
 
 
 def _linha_dividida(linha: Linha) -> Linha:
-    quantos_indicadores = sum(
-        bool(indicador.metricas) for objetivo in linha.objetivos for indicador in objetivo.indicadores
-    )
-    if linha.peso is None or not quantos_indicadores:
+    quantos_objetivos = sum(bool(_quantos_contam(objetivo)) for objetivo in linha.objetivos)
+    if linha.peso is None or not quantos_objetivos:
         return linha
-    de_cada_um = Fraction(linha.peso) / quantos_indicadores
-    objetivos = [
-        Objetivo(
-            objetivo.id,
-            objetivo.nome,
-            objetivo.descricao,
-            [_indicador_dividido(indicador, de_cada_um) for indicador in objetivo.indicadores],
-        )
-        for objetivo in linha.objetivos
-    ]
-    return Linha(linha.id, linha.nome, linha.descricao, objetivos, linha.peso)
+    de_cada_um = Fraction(linha.peso) / quantos_objetivos
+    return replace(
+        linha, objetivos=[_objetivo_dividido(objetivo, de_cada_um) for objetivo in linha.objetivos]
+    )
 
 
 def dividir(plano: Plano) -> Plano:
-    """Dá aos indicadores com métrica partes iguais do peso da linha, e às métricas, do peso do indicador."""
-    return Plano(plano.id, plano.ano, [_linha_dividida(linha) for linha in plano.linhas])
+    """Divide o peso da linha por igual entre os objetivos finais que têm métrica.
+
+    A parte de cada um se divide entre os indicadores dele e dos intermediários, e a do indicador,
+    entre as métricas.
+    """
+    return replace(plano, linhas=[_linha_dividida(linha) for linha in plano.linhas])

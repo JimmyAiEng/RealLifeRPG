@@ -17,7 +17,6 @@ from tests.e2e.conftest import (
     criar,
     enviar,
     itens,
-    montar_historia,
     peso_na_tabela,
     ver_plano,
 )
@@ -34,12 +33,6 @@ scenarios(FEATURE)
 def banco_vazio(ambiente: Ambiente, pasta: Path, data: str) -> None:
     ambiente["MAPA_AGORA"] = f"{data}T12:00:00-03:00"
     assert not list(pasta.iterdir())
-
-
-@given("o plano da história em montagem, sem pesos", target_fixture="plano_anterior")
-def historia_sem_pesos(portal: BlockingPortal, ia: Client) -> Resposta:
-    montar_historia(portal, ia)
-    return ver_plano(portal, ia)
 
 
 def criar_linha_de_estudos(portal: BlockingPortal, ia: Client, plano: int = 1) -> tuple[int, int]:
@@ -205,17 +198,13 @@ def mostra_os_valores(portal: BlockingPortal, ia: Client) -> None:
                                 ],
                             },
                         ],
+                        "intermediarios": [],
                     }
                 ],
             }
         ],
         "falta": ["Definir os pesos das linhas."],
     }
-
-
-@then("o plano continua como estava")
-def plano_como_estava(portal: BlockingPortal, ia: Client, plano_anterior: Resposta) -> None:
-    assert ver_plano(portal, ia) == plano_anterior
 
 
 @then("o ver_plano do plano 1 mostra 2 linhas, 4 objetivos, 8 indicadores e 16 métricas, com os IDs")

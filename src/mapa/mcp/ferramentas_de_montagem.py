@@ -80,12 +80,16 @@ def definir_linha(
 
 def definir_objetivo(
     linha: Inteiro = None,
+    leva_a: Inteiro = None,
     nome: Texto = None,
     descricao: Texto = None,
     motivo: TextoComoVeio = None,  # type: ignore[assignment]
 ) -> Resposta:
-    """Cria um objetivo na linha."""
-    return _responder(lambda: {"id": mudar.definir_objetivo(linha, nome, descricao, motivo)})
+    """Cria um objetivo na linha ou, com leva_a no lugar de linha, uma etapa que leva a outro objetivo.
+
+    Todo objetivo, final ou intermediário, precisa de indicador com métrica para concluir o plano.
+    """
+    return _responder(lambda: {"id": mudar.definir_objetivo(linha, nome, descricao, motivo, leva_a)})
 
 
 def definir_indicador(  # noqa: PLR0913, PLR0917

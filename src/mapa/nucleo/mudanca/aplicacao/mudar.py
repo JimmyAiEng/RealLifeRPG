@@ -70,14 +70,17 @@ def definir_linha(plano: object, nome: object, descricao: object, motivo: object
     )
 
 
-def definir_objetivo(linha: object, nome: object, descricao: object, motivo: object = None) -> int:
-    """Cria um objetivo na linha."""
+def definir_objetivo(
+    linha: object, nome: object, descricao: object, motivo: object = None, leva_a: object = None
+) -> int:
+    """Cria um objetivo na linha ou, com `leva_a`, um intermediário que leva a outro objetivo."""
+    acima, id_acima = ("linha", linha) if leva_a is None else ("objetivo", leva_a)
     return _criar(
         "objetivo",
-        "linha",
-        linha,
+        acima,
+        id_acima,
         motivo,
-        lambda conexao: montagem.definir_objetivo(conexao, linha, nome, descricao),
+        lambda conexao: montagem.definir_objetivo(conexao, linha, leva_a, nome, descricao),
     )
 
 

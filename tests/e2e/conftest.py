@@ -1,6 +1,7 @@
 """Usa o software por fora: processos reais, cliente MCP real e navegador real."""
 
 import ast
+import math
 import os
 import re
 import shutil
@@ -25,6 +26,21 @@ COMANDO = str(Path(sys.executable).parent / "mapa")
 LIMITE_EM_SEGUNDOS = 30
 PRAZO_DA_ATUALIZACAO = 2000
 NIVEIS = {"linha": "linha", "objetivo": "objetivo", "indicador": "indicador", "métrica": "metrica"}
+ITENS_SOBREPOSTOS = """
+    () => {
+        const itens = [...document.querySelectorAll("#arvore [data-item]")].map((item) => {
+            const { x, y, width } = item.querySelector(".corpo").getBoundingClientRect();
+            const raio = width / 2;
+            return { chave: item.dataset.item, x: x + raio, y: y + raio, raio };
+        });
+        return itens.flatMap((um, posicao) =>
+            itens
+                .slice(posicao + 1)
+                .filter((outro) => Math.hypot(um.x - outro.x, um.y - outro.y) < um.raio + outro.raio)
+                .map((outro) => `${um.chave} sobre ${outro.chave}`),
+        );
+    }
+"""
 
 Ambiente = dict[str, str]
 ConectarIA = Callable[..., AbstractContextManager[Client]]
@@ -182,10 +198,16 @@ def ver_plano(portal: BlockingPortal, ia: Client, plano: int = 1) -> Resposta:
     return chamar(portal, ia, "ver_plano", plano=plano)
 
 
+def com_intermediarios(objetivos: list[Resposta]) -> list[Resposta]:
+    return [
+        item for objetivo in objetivos for item in (objetivo, *com_intermediarios(objetivo["intermediarios"]))
+    ]
+
+
 def itens(plano: Resposta) -> dict[str, list[Resposta]]:
     """Os itens de cada nível do plano, em listas."""
     linhas = plano["linhas"]
-    objetivos = [objetivo for linha in linhas for objetivo in linha["objetivos"]]
+    objetivos = [objetivo for linha in linhas for objetivo in com_intermediarios(linha["objetivos"])]
     indicadores = [indicador for objetivo in objetivos for indicador in objetivo["indicadores"]]
     metricas = [metrica for indicador in indicadores for metrica in indicador["metricas"]]
     return {"linhas": linhas, "objetivos": objetivos, "indicadores": indicadores, "metricas": metricas}
@@ -469,3 +491,88 @@ def ferramentas_citadas_existem(
     citadas = set(re.findall(r"\b\w+_\w+\b", roteiro)) - {"ultimo_registro"}
     assert citadas == {primeira, segunda}
     assert citadas <= oferecidas
+
+
+@given("o plano da história em montagem, sem pesos", target_fixture="plano_anterior")
+def historia_sem_pesos(portal: BlockingPortal, ia: Client) -> Resposta:
+    montar_historia(portal, ia)
+    return ver_plano(portal, ia)
+
+
+@then("o plano continua como estava")
+def plano_como_estava(portal: BlockingPortal, ia: Client, plano_anterior: Resposta) -> None:
+    assert ver_plano(portal, ia) == plano_anterior
+
+
+@then(parsers.parse('a resposta tem status "success" e ID {identificador:d}'))
+def aceito_com_id(respostas: list[Resposta], identificador: int) -> None:
+    assert respostas[-1] == {"status": "success", "id": identificador}
+
+
+def nos_do_nivel(page: Page, nivel: str) -> Locator:
+    return page.locator(f'[data-item^="{nivel}-"]')
+
+
+def textos_citados(trecho: str) -> list[str]:
+    return re.findall(r'"([^"]*)"', trecho)
+
+
+def mostra_os_textos(page: Page, textos: list[str]) -> None:
+    for texto in textos:
+        expect(painel(page).get_by_text(texto, exact=True)).to_be_visible()
+
+
+def centro(no: Locator) -> tuple[float, float]:
+    x, y = no.evaluate("no => [no.transform.baseVal[0].matrix.e, no.transform.baseVal[0].matrix.f]")
+    return x, y
+
+
+@when("a pessoa abre a árvore")
+def abre_a_arvore(page: Page, request: pytest.FixtureRequest) -> None:
+    abrir(page, request.getfixturevalue("endereco_da_interface"))
+
+
+@when(parsers.re(r"clica no item (?P<item>\S+ \d+)"))
+def clica_no_item(page: Page, item: str) -> None:
+    no_da_arvore(page, item).click()
+
+
+@then(
+    parsers.re(
+        r"os anéis, do centro para fora, mostram (?P<linhas>\d+) linhas, (?P<objetivos>\d+) objetivos,"
+        r"(?: (?P<intermediarios>\d+) intermediário,)? (?P<indicadores>\d+) indicadores"
+        r" e (?P<metricas>\d+) métricas"
+    )
+)
+def mostram_os_aneis(  # noqa: PLR0913, PLR0917
+    page: Page, linhas: str, objetivos: str, intermediarios: str | None, indicadores: str, metricas: str
+) -> None:
+    ano = centro(page.locator('[data-item^="plano-"]'))
+    aneis = [
+        (".nivel-linha", linhas),
+        (".nivel-objetivo:not(.intermediario)", objetivos),
+        (".intermediario", intermediarios or "0"),
+        (".nivel-indicador", indicadores),
+        (".nivel-metrica", metricas),
+    ]
+    raio_anterior = 0.0
+    for seletor, quantos in aneis:
+        nos = page.locator(seletor)
+        expect(nos).to_have_count(int(quantos))
+        raios = [math.dist(ano, centro(no)) for no in nos.all()]
+        if raios:
+            assert min(raios) > raio_anterior
+            assert max(raios) - min(raios) < 0.01
+            raio_anterior = max(raios)
+    assert page.locator(".anel").count() == sum(quantos != "0" for _, quantos in aneis)
+
+
+@then(parsers.re(r'o painel mostra (?P<textos>"[^"]*"(?:(?:, | e )"[^"]*")*)$'))
+def painel_mostra(page: Page, textos: str) -> None:
+    mostra_os_textos(page, textos_citados(textos))
+
+
+@then(parsers.re(r'o painel mostra o caminho "(?P<caminho>[^"]*)" e o título "(?P<titulo>[^"]*)"'))
+def caminho_e_titulo(page: Page, caminho: str, titulo: str) -> None:
+    expect(painel(page).get_by_role("heading", level=2)).to_have_text(titulo)
+    expect(painel(page).locator("nav")).to_have_text(caminho)

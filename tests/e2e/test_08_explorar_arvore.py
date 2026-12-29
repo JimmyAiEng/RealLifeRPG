@@ -16,6 +16,7 @@ from playwright.sync_api import Locator, Page, expect
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from tests.e2e.conftest import (
+    ITENS_SOBREPOSTOS,
     LIMITE_EM_SEGUNDOS,
     NIVEIS,
     PRAZO_DA_ATUALIZACAO,
@@ -23,14 +24,18 @@ from tests.e2e.conftest import (
     ConectarIA,
     Resposta,
     abrir,
+    centro,
     chamar,
     criar,
     definir_pesos_da_historia,
     indicador_de_nome,
     linhas_da_tabela,
     montar_historia,
+    mostra_os_textos,
     no_da_arvore,
+    nos_do_nivel,
     painel,
+    textos_citados,
 )
 
 FEATURE = "08-explorar-arvore.feature"
@@ -65,23 +70,6 @@ PLANO_DESIGUAL = (
     ("Família", 33, "Conviver mais", 1, ANUAL),
     ("Lazer", 33, "Descansar", 1, ANUAL),
 )
-ITENS_SOBREPOSTOS = """
-    () => {
-        const itens = [...document.querySelectorAll("#arvore [data-item]")].map((item) => {
-            const { x, y, width } = item.querySelector(".corpo").getBoundingClientRect();
-            const raio = width / 2;
-            const nivel = item.getAttribute("aria-level");
-            return { chave: item.dataset.item, nivel, x: x + raio, y: y + raio, raio };
-        });
-        return itens.flatMap((um, posicao) =>
-            itens
-                .slice(posicao + 1)
-                .filter((outro) => um.nivel === outro.nivel)
-                .filter((outro) => Math.hypot(um.x - outro.x, um.y - outro.y) < um.raio + outro.raio)
-                .map((outro) => `${um.chave} sobre ${outro.chave}`),
-        );
-    }
-"""
 CAIXAS_DOS_ITENS = """
     () => [...document.querySelectorAll("#arvore .corpo")]
         .map((corpo) => corpo.getBoundingClientRect().toJSON())
@@ -91,26 +79,8 @@ pytestmark = pytest.mark.usefixtures("data_do_teste")
 scenarios(FEATURE)
 
 
-def nos_do_nivel(page: Page, nivel: str) -> Locator:
-    return page.locator(f'[data-item^="{nivel}-"]')
-
-
 def titulo_do_plano(page: Page) -> Locator:
     return page.locator("#titulo-do-plano")
-
-
-def textos_citados(trecho: str) -> list[str]:
-    return re.findall(r'"([^"]*)"', trecho)
-
-
-def mostra_os_textos(page: Page, textos: list[str]) -> None:
-    for texto in textos:
-        expect(painel(page).get_by_text(texto, exact=True)).to_be_visible()
-
-
-def centro(no: Locator) -> tuple[float, float]:
-    x, y = no.evaluate("no => [no.transform.baseVal[0].matrix.e, no.transform.baseVal[0].matrix.f]")
-    return x, y
 
 
 def banco_novo(
@@ -230,11 +200,6 @@ def ia_registrou(request: pytest.FixtureRequest, texto: str, indicador: int, dat
     return texto
 
 
-@when("a pessoa abre a árvore")
-def abre_a_arvore(page: Page, request: pytest.FixtureRequest) -> None:
-    abrir(page, request.getfixturevalue("endereco_da_interface"))
-
-
 @when(parsers.parse("a pessoa abre a árvore numa janela de {largura:d} px"), target_fixture="largura")
 def abre_numa_janela(page: Page, request: pytest.FixtureRequest, largura: int) -> int:
     page.set_viewport_size({"width": largura, "height": 800})
@@ -300,11 +265,6 @@ def arvore_inteira_sem_escolha(page: Page) -> None:
     expect(page.locator('[aria-selected="true"]')).to_have_count(0)
 
 
-@when(parsers.re(r"clica no item (?P<item>\S+ \d+)"))
-def clica_no_item(page: Page, item: str) -> None:
-    no_da_arvore(page, item).click()
-
-
 @when(parsers.parse('clica no atraso "{nome}"'))
 def clica_no_atraso(page: Page, nome: str) -> None:
     painel(page).get_by_role("button", name=re.compile(f"^{nome} até ")).click()
@@ -318,19 +278,6 @@ def clica_no_caminho(page: Page, nome: str) -> None:
 @when(parsers.parse('a pessoa escolhe "{opcao}"'))
 def escolhe_o_plano(page: Page, opcao: str) -> None:
     page.get_by_role("combobox", name="Plano").select_option(label=opcao)
-
-
-@then("os anéis, do centro para fora, mostram 2 linhas, 4 objetivos, 8 indicadores e 16 métricas")
-def mostram_os_aneis(page: Page) -> None:
-    ano = centro(page.locator('[data-item^="plano-"]'))
-    raio_anterior = 0.0
-    for nivel, quantos in (("linha", 2), ("objetivo", 4), ("indicador", 8), ("metrica", 16)):
-        nos = nos_do_nivel(page, nivel)
-        expect(nos).to_have_count(quantos)
-        raios = [math.dist(ano, centro(no)) for no in nos.all()]
-        assert min(raios) > raio_anterior
-        assert max(raios) - min(raios) < 0.01
-        raio_anterior = max(raios)
 
 
 @then("cada item está ligado ao item acima dele")
@@ -371,11 +318,6 @@ def mostra_as_metricas(page: Page, datatable: list[list[str]]) -> None:
 def contorno_tracejado(page: Page) -> None:
     escolhido = page.locator('[aria-selected="true"] .corpo')
     assert escolhido.evaluate("circulo => getComputedStyle(circulo).strokeDasharray") != "none"
-
-
-@then(parsers.re(r'o painel mostra (?P<textos>"[^"]*"(?:(?:, | e )"[^"]*")*)$'))
-def painel_mostra(page: Page, textos: str) -> None:
-    mostra_os_textos(page, textos_citados(textos))
 
 
 @then(
@@ -428,12 +370,6 @@ def painel_mostra_a_metrica(portal: BlockingPortal, ia: Client, page: Page, metr
     (atraso,) = [item for item in andamento["atrasos"] if item["metrica"] == metrica]
     expect(painel(page).get_by_role("navigation")).to_contain_text(atraso["nome"])
     mostra_os_textos(page, ["Atrasada", f"Progresso {atraso['progresso']}"])
-
-
-@then(parsers.re(r'o painel mostra o caminho "(?P<caminho>[^"]*)" e o título "(?P<titulo>[^"]*)"'))
-def caminho_e_titulo(page: Page, caminho: str, titulo: str) -> None:
-    expect(painel(page).get_by_role("heading", level=2)).to_have_text(titulo)
-    expect(painel(page).locator("nav")).to_have_text(caminho)
 
 
 @then("o painel mostra estes registros, em ordem:")

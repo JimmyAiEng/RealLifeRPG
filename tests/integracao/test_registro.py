@@ -6,7 +6,7 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from threading import Barrier
-from typing import Any
+from typing import Any, cast
 
 import anyio
 import pytest
@@ -453,7 +453,8 @@ def test_banco_com_registro_ganha_as_colunas_da_anulacao_sem_perder_nada(
         aplicar_migracoes(conexao, MIGRACOES[:4])
         plano = repositorio_do_plano.inserir_plano(conexao, 2027)
         linha = repositorio_do_plano.inserir_linha(conexao, plano, "Pessoal", "Vida pessoal")
-        objetivo = repositorio_do_plano.inserir_objetivo(conexao, linha, "Descansar", "Descansar")
+        comando = "INSERT INTO objetivo (linha, nome, descricao) VALUES (?, 'Descansar', 'Descansar')"
+        objetivo = cast("int", conexao.execute(comando, (linha,)).lastrowid)
         repositorio_do_plano.inserir_indicador(
             conexao, objetivo, "Cafés", "Cafés tomados", "contagem", None, None
         )

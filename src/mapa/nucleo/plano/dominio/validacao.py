@@ -53,6 +53,19 @@ def identificador(valor: object, item: str, campo: str | None = None) -> int:
     return valor
 
 
+def exigir_linha_ou_objetivo(linha: object, leva_a: object) -> None:
+    """Um objetivo novo fica direto numa linha ou leva a outro objetivo."""
+    if linha is None and leva_a is None:
+        raise ErroDoMapa(
+            "Falta o ID da linha ou do objetivo a que este leva.", "Informe o campo linha ou o campo leva_a."
+        )
+    if linha is not None and leva_a is not None:
+        raise ErroDoMapa(
+            "Um objetivo fica numa linha ou leva a outro objetivo.",
+            "Informe só o campo linha ou só o campo leva_a.",
+        )
+
+
 def _alternativas(opcoes: tuple[str, ...]) -> str:
     return f"{', '.join(opcoes[:-1])} ou {opcoes[-1]}"
 

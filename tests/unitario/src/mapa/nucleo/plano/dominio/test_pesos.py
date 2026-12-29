@@ -8,7 +8,7 @@ import pytest
 
 from mapa.nucleo.erros import ErroDoMapa
 from mapa.nucleo.plano.dominio import pesos
-from mapa.nucleo.plano.dominio.plano import Indicador, Linha, Metrica, Objetivo, Plano
+from mapa.nucleo.plano.dominio.plano import Indicador, Linha, Metrica, Objetivo, Plano, indicadores_dos
 
 LINHAS = {1: "Carreira", 2: "Pessoal"}
 
@@ -30,10 +30,33 @@ def test_divide_por_igual_sem_arredondar() -> None:
 
     indicadores = [item for objetivo in linha.objetivos for item in objetivo.indicadores]
     assert linha.peso == Decimal(100)
-    terco = Fraction(100, 3)
-    assert [item.peso for item in indicadores] == [terco, None, terco, terco]
-    assert [item.peso for item in indicadores[0].metricas] == [Fraction(50, 3)] * 2
-    assert indicadores[2].metricas[0].peso == Fraction(100, 3)
+    assert [item.peso for item in indicadores] == [50, None, 25, 25]
+    assert [item.peso for item in indicadores[0].metricas] == [25, 25]
+    assert indicadores[2].metricas[0].peso == 25
+
+
+def test_intermediarios_dividem_a_parte_do_objetivo_final() -> None:
+    primeira_etapa = Objetivo(3, "C", "C", [indicador(3, [metrica(3)])])
+    etapa = Objetivo(2, "B", "B", [indicador(2, [metrica(2)])], [primeira_etapa])
+    final = Objetivo(1, "A", "A", [indicador(1, [metrica(1)])], [etapa])
+    outro_final = Objetivo(4, "D", "D", [indicador(4, [metrica(4)])])
+    sem_metrica = Objetivo(5, "E", "E", [indicador(5, [])])
+    linha = Linha(1, "Carreira", "C", [final, outro_final, sem_metrica], Decimal(100))
+
+    (dividida,) = pesos.dividir(Plano(1, 2027, [linha])).linhas
+
+    sexto = Fraction(50, 3)
+    assert [item.peso for item in indicadores_dos(dividida.objetivos)] == [sexto, sexto, sexto, 50, None]
+
+
+def test_objetivo_final_sem_metrica_conta_pela_etapa() -> None:
+    etapa = Objetivo(2, "B", "B", [indicador(2, [metrica(2)])])
+    final = Objetivo(1, "A", "A", [], [etapa])
+    linha = Linha(1, "Carreira", "C", [final], Decimal(100))
+
+    (dividida,) = pesos.dividir(Plano(1, 2027, [linha])).linhas
+
+    assert [item.peso for item in indicadores_dos(dividida.objetivos)] == [100]
 
 
 def test_linha_sem_peso_ou_sem_indicador_nao_divide() -> None:
