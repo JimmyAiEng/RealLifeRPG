@@ -16,6 +16,7 @@ from mapa.nucleo.plano.dominio.plano import (
     exigir_aberto,
     exigir_montagem,
     exigir_nenhum_valendo,
+    faltas_por_item,
     metricas_encerradas,
     o_que_falta,
 )
@@ -113,3 +114,26 @@ def test_plano_nao_encerrado_aceita_mudanca(hoje: date) -> None:
 def test_plano_encerrado_nao_esta_aberto() -> None:
     with pytest.raises(ErroDoMapa, match="de 2027, foi encerrado no fim do ano"):
         exigir_aberto(1, 2027, date(2028, 1, 1))
+
+
+def test_o_que_falta_diz_de_que_item_e_cada_mensagem() -> None:
+    sem_metrica = Indicador(7, "Palestras", "Palestras", "contagem", None, None)
+    objetivos = [Objetivo(5, "Networking", "Networking", [sem_metrica]), Objetivo(6, "Voz", "Voz")]
+    plano = Plano(3, 2027, [Linha(4, "Carreira", "Carreira", objetivos), Linha(8, "Lazer", "Lazer")])
+
+    faltas = faltas_por_item(plano)
+
+    assert [(item, identificador) for item, identificador, _ in faltas] == [
+        ("linha", 8),
+        ("objetivo", 6),
+        ("indicador", 7),
+        ("plano", 3),
+    ]
+    assert [mensagem for *_, mensagem in faltas] == o_que_falta(plano)
+
+
+def test_plano_sem_linha_falta_no_proprio_plano() -> None:
+    assert [(item, identificador) for item, identificador, _ in faltas_por_item(Plano(3, 2027, []))] == [
+        ("plano", 3),
+        ("plano", 3),
+    ]
