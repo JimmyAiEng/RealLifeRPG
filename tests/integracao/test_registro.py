@@ -26,7 +26,7 @@ from mapa.nucleo.mudanca.aplicacao import mudar
 from mapa.nucleo.pasta_de_dados import caminho_do_banco, criar_arquivo_privado
 from mapa.nucleo.plano.aplicacao import conclusao, montagem
 from mapa.nucleo.plano.infraestrutura import repositorio as repositorio_do_plano
-from mapa.nucleo.registro.aplicacao import consulta, registrar
+from mapa.nucleo.registro.aplicacao import anular, consulta, registrar
 from mapa.nucleo.registro.dominio.validacao import Envio
 from mapa.nucleo.registro.infraestrutura import repositorio
 
@@ -470,3 +470,195 @@ def test_banco_com_registro_ganha_as_colunas_da_anulacao_sem_perder_nada(
         assert conexao.execute("SELECT anulado_em, motivo_da_anulacao FROM registro").fetchall() == [
             (None, None)
         ]
+
+
+def registrar_todos(indicador: int, *valores: int) -> None:
+    for dia, valor in enumerate(valores, start=1):
+        registrar.registrar_valor(indicador, f"2027-02-{dia:02}", valor, f"Fato {dia}")
+
+
+def anulacoes() -> list[tuple[Any, ...]]:
+    with transacao_de_leitura() as conexao:
+        return conexao.execute(
+            "SELECT id, anulado_em, motivo_da_anulacao FROM registro WHERE anulado_em IS NOT NULL"
+        ).fetchall()
+
+
+@pytest.mark.parametrize(
+    ("indicador", "valores", "anulado", "andou"),
+    [
+        (CAFES, (1, 1, 10), 3, (12, 2, "16,66%")),
+        (PESO, (89, 87, 68), 3, (68, 87, "50%")),
+        (PESO, (89, 87), 1, (87, 87, "0%")),
+        (CAFES, (10,), 1, (10, 0, "0%")),
+        (PESO, (87,), 1, (87, None, "0%")),
+    ],
+)
+def test_anulacao_mostra_o_antes_e_o_depois(
+    monkeypatch: pytest.MonkeyPatch,
+    indicador: int,
+    valores: tuple[int, ...],
+    anulado: int,
+    andou: tuple[int, int | None, str],
+) -> None:
+    plano_valendo(monkeypatch)
+    registrar_todos(indicador, *valores)
+
+    resposta = anular.anular_registro(anulado, "  Engano  ")
+
+    antes, depois, progresso = andou
+    alvo = 12 if indicador == CAFES else 85
+    metrica = {"id": indicador, "antes": antes, "depois": depois, "alvo": alvo, "progresso": progresso}
+    assert resposta == {"id": anulado, "metricas": [metrica]}
+    assert anulacoes() == [(anulado, "2027-04-20", "Engano")]
+
+
+def test_anular_o_unico_registro_deixa_o_indicador_sem_ultimo_registro(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    plano_valendo(monkeypatch)
+    registrar_todos(PESO, 87)
+
+    anular.anular_registro(1, "Engano")
+
+    peso = consulta.listar_indicadores()["indicadores"][1]
+    assert peso["ultimo_registro"] is None
+    assert peso["metricas"][0]["atual"] is None
+
+
+def test_anular_medida_de_antes_do_ano_nao_traz_metricas(monkeypatch: pytest.MonkeyPatch) -> None:
+    plano_valendo(monkeypatch, "2026-12-29")
+    registrar.registrar_valor(PESO, "2026-12-28", 89, "Peso")
+
+    assert ferramentas_de_registro.anular_registro(1, "Engano") == {
+        "status": "success",
+        "id": 1,
+        "metricas": [],
+    }
+
+
+def test_anular_devolve_a_metrica_encerrada_ao_zero(monkeypatch: pytest.MonkeyPatch) -> None:
+    plano_valendo(monkeypatch, "2027-07-10")
+    registrar.registrar_valor(CAFES, "2027-06-15", 12, "Doze cafés")
+
+    metricas = anular.anular_registro(1, "Engano")["metricas"]
+
+    assert metricas == [{"id": 1, "antes": 12, "depois": 0, "alvo": 12, "progresso": "0%"}]
+
+
+@pytest.mark.parametrize(
+    ("identificador", "motivo", "recusa"),
+    [
+        (1, None, "A anulação está incompleta. Informe o que falta e envie de novo."),
+        (1, "  ", "A anulação está incompleta. Informe o que falta e envie de novo."),
+        (1, "a" * 1001, "O motivo tem 1.001 caracteres, e o limite é 1.000. Use um motivo mais curto."),
+        (1, 5, "O motivo precisa ser um texto. Informe o campo motivo como texto."),
+        (
+            "café",
+            "Engano",
+            "O ID do registro precisa ser um número inteiro. Use listar_registros para ver os IDs.",
+        ),
+        (0, "Engano", "O registro 0 não existe. Use listar_registros para ver os IDs."),
+        (99, "Engano", "O registro 99 não existe. Use listar_registros para ver os IDs."),
+        (10**30, "Engano", f"O registro {10**30} não existe. Use listar_registros para ver os IDs."),
+    ],
+)
+def test_anulacao_recusada_nao_grava(
+    monkeypatch: pytest.MonkeyPatch, identificador: object, motivo: object, recusa: str
+) -> None:
+    plano_valendo(monkeypatch)
+    registrar_todos(CAFES, 1)
+    antes = revisao()
+
+    with pytest.raises(ErroDoMapa) as erro:
+        anular.anular_registro(identificador, motivo)
+
+    assert mensagem(erro.value) == recusa
+    assert anulacoes() == []
+    assert revisao() == antes
+
+
+def test_registro_ja_anulado_e_recusado_com_a_data(monkeypatch: pytest.MonkeyPatch) -> None:
+    plano_valendo(monkeypatch, "2027-02-16")
+    registrar_todos(CAFES, 1)
+    anular.anular_registro(1, "Engano")
+    fixar_data(monkeypatch, "2027-02-20")
+    antes = revisao()
+
+    with pytest.raises(ErroDoMapa) as recusa:
+        anular.anular_registro(1, "Outro motivo")
+
+    assert mensagem(recusa.value) == (
+        "O registro 1 já foi anulado em 16/02/2027. Se o fato ocorreu, registre de novo."
+    )
+    assert anulacoes() == [(1, "2027-02-16", "Engano")]
+    assert revisao() == antes
+
+
+def test_registro_de_indicador_removido_nao_e_anulado(monkeypatch: pytest.MonkeyPatch) -> None:
+    plano_valendo(monkeypatch)
+    registrar_todos(PESO, 87)
+    mudar.remover_item("indicador", PESO, "Não vou mais medir")
+    antes = revisao()
+
+    with pytest.raises(ErroDoMapa) as recusa:
+        anular.anular_registro(1, "Engano")
+
+    assert mensagem(recusa.value) == (
+        "O registro 1 é de um indicador que saiu do plano e já não conta. Não é preciso anular."
+    )
+    assert anulacoes() == []
+    assert revisao() == antes
+
+
+def test_registro_de_plano_encerrado_nao_e_anulado(monkeypatch: pytest.MonkeyPatch) -> None:
+    plano_valendo(monkeypatch)
+    registrar_todos(CAFES, 1)
+    fixar_data(monkeypatch, "2028-01-05")
+    antes = revisao()
+
+    with pytest.raises(ErroDoMapa) as recusa:
+        anular.anular_registro(1, "Engano")
+
+    assert mensagem(recusa.value) == (
+        "O plano 1, de 2027, foi encerrado no fim do ano, e os registros dele não mudam mais. "
+        "Use listar_registros para consultá-los."
+    )
+    assert anulacoes() == []
+    assert revisao() == antes
+    assert [registro["id"] for registro in consulta.listar_registros(CAFES)["registros"]] == [1]
+
+
+def test_anulacoes_ao_mesmo_tempo_anulam_uma_vez_so(monkeypatch: pytest.MonkeyPatch) -> None:
+    plano_valendo(monkeypatch)
+    registrar_todos(CAFES, 1)
+    largada = Barrier(2)
+
+    def enviar() -> str:
+        largada.wait(timeout=5)
+        return str(ferramentas_de_registro.anular_registro(1, "Engano")["status"])
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        envios = [executor.submit(enviar) for _ in range(2)]
+
+    assert sorted(envio.result() for envio in envios) == ["error", "success"]
+
+
+def test_ferramenta_lista_o_que_falta_para_anular() -> None:
+    assert ferramentas_de_registro.anular_registro() == {
+        "status": "error",
+        "mensagem": "A anulação está incompleta. Informe o que falta e envie de novo.",
+        "falta": ["Informe o ID do registro.", "Informe o motivo."],
+    }
+
+
+@pytest.mark.parametrize("motivo", ['{"cafés": 2}', "[2]", "null"])
+def test_motivo_com_cara_de_json_e_guardado_como_veio(monkeypatch: pytest.MonkeyPatch, motivo: str) -> None:
+    plano_valendo(monkeypatch)
+    registrar_todos(CAFES, 1)
+    servidor = MCPServer("teste")
+    ferramentas_de_registro.registrar_ferramentas(servidor)
+
+    anyio.run(servidor.call_tool, "anular_registro", {"id": 1, "motivo": motivo})
+
+    assert [anulacao[2] for anulacao in anulacoes()] == [motivo]

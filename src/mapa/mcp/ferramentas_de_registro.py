@@ -9,7 +9,7 @@ from mcp.server import MCPServer
 
 from mapa.mcp.ferramentas_de_montagem import Data, Inteiro, Numero, Resposta, TextoComoVeio
 from mapa.nucleo.erros import ErroDoMapa
-from mapa.nucleo.registro.aplicacao import consulta, registrar
+from mapa.nucleo.registro.aplicacao import anular, consulta, registrar
 
 
 def _para_json(valor: object) -> Any:
@@ -30,7 +30,7 @@ def responder(acao: Callable[[], Resposta]) -> Resposta:
         return {"status": "success", **_para_json(acao())}
     except ErroDoMapa as erro:
         recusa = {"status": "error", "mensagem": f"{erro.o_que_faltou} {erro.como_corrigir}"}
-        if isinstance(erro, registrar.RegistroIncompleto):
+        if isinstance(erro, registrar.RegistroIncompleto | anular.AnulacaoIncompleta):
             return recusa | {"falta": erro.falta}
         return recusa
 
@@ -55,7 +55,15 @@ def listar_registros(indicador: Inteiro = None) -> Resposta:
     return responder(lambda: consulta.listar_registros(indicador))
 
 
+def anular_registro(
+    id: Inteiro = None,  # noqa: A002
+    motivo: TextoComoVeio = None,  # type: ignore[assignment]
+) -> Resposta:
+    """Faz um registro errado deixar de contar, sem apagá-lo, pelo ID e com o motivo."""
+    return responder(lambda: anular.anular_registro(id, motivo))
+
+
 def registrar_ferramentas(servidor: MCPServer) -> None:
     """Põe as ferramentas de registro no servidor."""
-    for ferramenta in (listar_indicadores, registrar_valor, listar_registros):
+    for ferramenta in (listar_indicadores, registrar_valor, listar_registros, anular_registro):
         servidor.add_tool(ferramenta)

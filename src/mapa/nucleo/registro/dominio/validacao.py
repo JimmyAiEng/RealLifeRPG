@@ -9,6 +9,7 @@ from mapa.nucleo.plano.dominio.validacao import (
     ALGARISMOS_DO_VALOR,
     CONTAGEM,
     FORMATO_DA_DATA,
+    LIMITE_DO_MOTIVO,
     algarismos,
     data_por_extenso,
     milhar,
@@ -16,6 +17,7 @@ from mapa.nucleo.plano.dominio.validacao import (
 
 LIMITE_DO_TEXTO = 2000
 VER_OS_IDS = "Use listar_indicadores para ver os IDs."
+VER_OS_IDS_DOS_REGISTROS = "Use listar_registros para ver os IDs."
 
 
 @dataclass(frozen=True)
@@ -30,14 +32,46 @@ class Envio:
 
 def campos_que_faltam(indicador: object, data: object, valor: object, texto: object) -> list[str]:
     """O pedido de cada campo ausente. Um texto só com espaços também falta."""
-    sem_texto = texto is None or (isinstance(texto, str) and not texto.strip())
     pedidos = (
         (indicador is None, "Informe o ID do indicador."),
         (data is None, "Informe a data."),
         (valor is None, "Informe o valor."),
-        (sem_texto, "Informe o texto."),
+        (_em_branco(texto), "Informe o texto."),
     )
     return [pedido for falta, pedido in pedidos if falta]
+
+
+def _em_branco(informado: object) -> bool:
+    return informado is None or (isinstance(informado, str) and not informado.strip())
+
+
+def campos_da_anulacao_que_faltam(identificador: object, motivo: object) -> list[str]:
+    """O pedido de cada campo ausente. Um motivo só com espaços também falta."""
+    pedidos = (
+        (identificador is None, "Informe o ID do registro."),
+        (_em_branco(motivo), "Informe o motivo."),
+    )
+    return [pedido for falta, pedido in pedidos if falta]
+
+
+def conferir_anulacao(identificador: object, motivo: object) -> tuple[int, str]:
+    """O ID do registro e o motivo, sem espaços nas pontas, dos campos já presentes."""
+    if type(identificador) is not int:
+        raise ErroDoMapa("O ID do registro precisa ser um número inteiro.", VER_OS_IDS_DOS_REGISTROS)
+    if not isinstance(motivo, str):
+        raise ErroDoMapa("O motivo precisa ser um texto.", "Informe o campo motivo como texto.")
+    texto = motivo.strip()
+    if len(texto) > LIMITE_DO_MOTIVO:
+        raise ErroDoMapa(
+            f"O motivo tem {milhar(len(texto))} caracteres, e o limite é {milhar(LIMITE_DO_MOTIVO)}.",
+            "Use um motivo mais curto.",
+        )
+    return identificador, texto
+
+
+def registro_inexistente(identificador: int) -> ErroDoMapa:
+    """A recusa de um ID que não é de nenhum registro."""
+    return ErroDoMapa(f"O registro {identificador} não existe.", VER_OS_IDS_DOS_REGISTROS)
 
 
 def _identificador(informado: object) -> int:

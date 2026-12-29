@@ -2,12 +2,43 @@
 
 import sqlite3
 from collections import defaultdict
+from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, cast
 
 from mapa.nucleo.registro.dominio.progresso import Registro
 from mapa.nucleo.registro.dominio.validacao import Envio, texto_do_valor
+
+
+@dataclass(frozen=True)
+class RegistroGravado:
+    """O que se precisa saber de um registro para anulá-lo."""
+
+    indicador: int
+    data: date
+    anulado_em: date | None
+
+
+def ler_registro(conexao: sqlite3.Connection, identificador: int) -> RegistroGravado | None:
+    """O registro com o ID, anulado ou não."""
+    encontrado = conexao.execute(
+        "SELECT indicador, data, anulado_em FROM registro WHERE id = ?", (identificador,)
+    ).fetchone()
+    if encontrado is None:
+        return None
+    indicador, data, anulado_em = encontrado
+    return RegistroGravado(
+        indicador, date.fromisoformat(data), None if anulado_em is None else date.fromisoformat(anulado_em)
+    )
+
+
+def anular(conexao: sqlite3.Connection, identificador: int, anulado_em: date, motivo: str) -> None:
+    """Marca o registro, que continua gravado."""
+    conexao.execute(
+        "UPDATE registro SET anulado_em = ?, motivo_da_anulacao = ? WHERE id = ?",
+        (anulado_em.isoformat(), motivo, identificador),
+    )
 
 
 def inserir(conexao: sqlite3.Connection, envio: Envio, registrado_em: datetime) -> int:
