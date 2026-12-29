@@ -93,7 +93,8 @@ def ano(valor: object, ano_atual: int) -> int:
     return valor
 
 
-def _milhar(numero: int) -> str:
+def milhar(numero: int) -> str:
+    """O número com ponto a cada três algarismos."""
     return f"{numero:,}".replace(",", ".")
 
 
@@ -110,7 +111,7 @@ def _texto(valor: object, campo: str, o_campo: str, um_campo_menor: str, limite:
         raise falta
     if len(texto) > limite:
         raise ErroDoMapa(
-            f"{o_campo.capitalize()} tem {_milhar(len(texto))} caracteres, e o limite é {_milhar(limite)}.",
+            f"{o_campo.capitalize()} tem {milhar(len(texto))} caracteres, e o limite é {milhar(limite)}.",
             f"Use {um_campo_menor}.",
         )
     return texto
@@ -193,7 +194,8 @@ def periodo(inicio: object, fim: object, ano_do_plano: int) -> tuple[date, date]
     return primeiro_dia, ultimo_dia
 
 
-def _algarismos(numero: Decimal) -> int:
+def algarismos(numero: Decimal) -> int:
+    """Quantos algarismos o número tem quando escrito por extenso, antes e depois da vírgula."""
     expoente = cast("int", numero.as_tuple().exponent)
     return max(numero.adjusted() + 1, 0) + max(-expoente, 0)
 
@@ -205,7 +207,7 @@ def valor(informado: object, tipo_do_indicador: str) -> Decimal:
     if isinstance(informado, bool) or not isinstance(informado, int | float):
         raise ErroDoMapa("O valor precisa ser um número.", "Informe o campo valor como número.")
     exato = Decimal(str(informado)) if isinstance(informado, float) else Decimal(informado)
-    if not exato.is_finite() or _algarismos(exato.normalize()) > ALGARISMOS_DO_VALOR:
+    if not exato.is_finite() or algarismos(exato.normalize()) > ALGARISMOS_DO_VALOR:
         raise ErroDoMapa(
             f"O valor precisa ser um número de até {ALGARISMOS_DO_VALOR} algarismos.", "Informe outro valor."
         )

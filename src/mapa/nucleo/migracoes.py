@@ -31,6 +31,12 @@ MIGRACOES: Sequence[Migracao] = (
         "indicador INTEGER NOT NULL REFERENCES indicador (id) ON DELETE CASCADE, "
         "inicio TEXT NOT NULL, fim TEXT NOT NULL, valor TEXT NOT NULL) STRICT",
     ),
+    (
+        "CREATE TABLE registro (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "indicador INTEGER NOT NULL REFERENCES indicador (id), "
+        "data TEXT NOT NULL, valor TEXT NOT NULL, texto TEXT NOT NULL, registrado_em TEXT NOT NULL) STRICT",
+        "CREATE INDEX registro_por_indicador_e_data ON registro (indicador, data)",
+    ),
 )
 
 
