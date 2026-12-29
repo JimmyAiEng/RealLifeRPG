@@ -16,18 +16,23 @@ from pytest_bdd import given, parsers, scenarios, then, when
 
 from tests.e2e.conftest import (
     LIMITE_EM_SEGUNDOS,
+    NIVEIS,
+    PRAZO_DA_ATUALIZACAO,
     Ambiente,
     ConectarIA,
     Resposta,
+    abrir,
     chamar,
     criar,
     definir_pesos_da_historia,
+    indicador_de_nome,
     linhas_da_tabela,
     montar_historia,
+    no_da_arvore,
+    painel,
 )
 
 FEATURE = "08-explorar-arvore.feature"
-NIVEIS = {"linha": "linha", "objetivo": "objetivo", "indicador": "indicador", "métrica": "metrica"}
 NOMES_VISIVEIS = """
     () => [...document.querySelectorAll(".nomes text")]
         .filter((nome) => getComputedStyle(nome).visibility !== "hidden")
@@ -43,7 +48,6 @@ BIMESTRES = (
     ("2027-09-01", "2027-10-31"),
     ("2027-11-01", "2027-12-31"),
 )
-PRAZO_DA_ATUALIZACAO = 2000
 MENSAIS = tuple((f"2027-{mes:02}-01", f"2027-{mes:02}-{monthrange(2027, mes)[1]}") for mes in range(1, 13))
 ANUAL = (("2027-01-01", "2027-12-31"),)
 PLANO_DESIGUAL = (
@@ -77,21 +81,8 @@ pytestmark = pytest.mark.usefixtures("data_do_teste")
 scenarios(FEATURE)
 
 
-def no_da_arvore(page: Page, item: str) -> Locator:
-    nivel, identificador = item.split()
-    return page.locator(f'[data-item="{NIVEIS[nivel]}-{identificador}"]')
-
-
 def nos_do_nivel(page: Page, nivel: str) -> Locator:
     return page.locator(f'[data-item^="{nivel}-"]')
-
-
-def indicador_de_nome(page: Page, nome: str) -> Locator:
-    return page.get_by_role("treeitem", name=f"{nome}, indicador", exact=True)
-
-
-def painel(page: Page) -> Locator:
-    return page.get_by_role("complementary")
 
 
 def textos_citados(trecho: str) -> list[str]:
@@ -223,12 +214,6 @@ def ia_registrou(request: pytest.FixtureRequest, texto: str, indicador: int, dat
     portal, ia = request.getfixturevalue("portal"), request.getfixturevalue("ia")
     criar(portal, ia, "registrar_valor", indicador=indicador, data=data, valor=valor, texto=texto)
     return texto
-
-
-def abrir(page: Page, endereco: str) -> None:
-    page.goto(endereco)
-    pronta = page.get_by_role("tree").or_(page.get_by_text("Nenhum plano ainda"))
-    expect(pronta.filter(visible=True)).to_be_visible()
 
 
 @when("a pessoa abre a árvore")
@@ -556,11 +541,6 @@ def aproxima_e_arrasta(page: Page) -> str:
 def primeiro_registro(page: Page, texto: str) -> None:
     primeiro = painel(page).locator(".registros .texto").first
     expect(primeiro).to_have_text(texto, timeout=PRAZO_DA_ATUALIZACAO)
-
-
-@then(parsers.parse('a métrica {metrica:d} mostra progresso "{progresso}"'))
-def metrica_mostra_progresso(page: Page, metrica: int, progresso: str) -> None:
-    expect(no_da_arvore(page, f"métrica {metrica}").locator(".numero")).to_have_text(progresso)
 
 
 @then(parsers.parse('"{nome}" continua escolhido, com a árvore na mesma posição e aproximação'))

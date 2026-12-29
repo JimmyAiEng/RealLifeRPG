@@ -1,4 +1,4 @@
-"""Tempo de resposta, gravações juntas e queda no registro de valores (RNF-01, RNF-05 e RNF-06)."""
+"""Tempo de resposta, gravações juntas e queda no registro e na anulação (RNF-01, RNF-05 e RNF-06)."""
 
 import multiprocessing
 import os
@@ -21,7 +21,7 @@ from mcp.client.stdio import stdio_client
 from mapa.nucleo.banco import preparar_banco, revisao_atual, transacao_de_escrita, transacao_de_leitura
 from mapa.nucleo.mudanca.aplicacao import mudar
 from mapa.nucleo.plano.aplicacao import conclusao, montagem
-from mapa.nucleo.registro.aplicacao import registrar
+from mapa.nucleo.registro.aplicacao import anular, consulta, registrar
 from mapa.nucleo.registro.dominio.validacao import Envio
 from mapa.nucleo.registro.infraestrutura import repositorio
 from mapa.nucleo.relogio import agora
@@ -82,9 +82,15 @@ async def segundos_das_ferramentas(indicador: int) -> dict[str, float]:
         command=str(Path(sys.executable).parent / "mapa"), args=["mcp"], env=dict(os.environ)
     )
     envio = {"indicador": indicador, "data": "2027-06-15", "valor": 90, "texto": "Pesagem"}
+    chamadas: tuple[tuple[str, dict[str, object]], ...] = (
+        ("listar_indicadores", {}),
+        ("registrar_valor", envio),
+        ("listar_registros", {"indicador": indicador}),
+        ("anular_registro", {"id": 1, "motivo": "Engano"}),
+    )
     duracoes = {}
     async with Client(stdio_client(servidor), read_timeout_seconds=30) as ia:
-        for ferramenta, argumentos in (("listar_indicadores", {}), ("registrar_valor", envio)):
+        for ferramenta, argumentos in chamadas:
             inicio = time.monotonic()
             resposta = await ia.call_tool(ferramenta, argumentos)
             duracoes[ferramenta] = time.monotonic() - inicio
@@ -117,6 +123,28 @@ def test_processos_registram_juntos_sem_perda_nem_erro(indicador: int) -> None:
         for autor in range(PROCESSOS)
         for numero in range(REGISTROS_JUNTOS // PROCESSOS)
     )
+    verificar_banco()
+
+
+def registrar_e_anular(autor: int, indicador: int) -> None:
+    for numero in range(REGISTROS_JUNTOS // PROCESSOS):
+        texto = f"Processo {autor}, registro {numero}"
+        gravado = registrar.registrar_valor(indicador, DIA_DO_FATO, 90, texto)
+        if numero % 2:
+            anular.anular_registro(gravado["id"], "Carga")
+
+
+def test_processos_registram_e_anulam_juntos_sem_perda_nem_erro(indicador: int) -> None:
+    contexto = multiprocessing.get_context("spawn")
+    with ProcessPoolExecutor(PROCESSOS, mp_context=contexto) as executor:
+        list(executor.map(registrar_e_anular, range(PROCESSOS), [indicador] * PROCESSOS, timeout=120))
+    listas = consulta.listar_registros(indicador)
+    for lista, resto in (("registros", 0), ("anulados", 1)):
+        assert sorted(registro["texto"] for registro in listas[lista]) == sorted(
+            f"Processo {autor}, registro {numero}"
+            for autor in range(PROCESSOS)
+            for numero in range(resto, REGISTROS_JUNTOS // PROCESSOS, 2)
+        )
     verificar_banco()
 
 

@@ -72,11 +72,6 @@ def ia_envia_guardando_o_estado(
     return anterior
 
 
-@given(parsers.parse("o indicador {indicador:d}, Viagens curtas, removido com motivo"))
-def indicador_removido(portal: BlockingPortal, ia: Client, indicador: int) -> None:
-    mudar(portal, ia, "remover_item", tipo="indicador", id=indicador)
-
-
 @given(parsers.parse("a linha {linha:d}, Pessoal, removida com motivo"))
 def linha_removida(portal: BlockingPortal, ia: Client, linha: int) -> None:
     mudar(portal, ia, "remover_item", tipo="linha", id=linha)
