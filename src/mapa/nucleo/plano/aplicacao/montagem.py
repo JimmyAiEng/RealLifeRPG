@@ -7,7 +7,7 @@ from typing import cast
 from mapa.nucleo.banco import transacao_de_escrita
 from mapa.nucleo.erros import ErroDoMapa
 from mapa.nucleo.plano.dominio import pesos, validacao
-from mapa.nucleo.plano.dominio.plano import EM_MONTAGEM, estado
+from mapa.nucleo.plano.dominio.plano import EM_MONTAGEM, estado, exigir_montagem
 from mapa.nucleo.plano.infraestrutura import repositorio
 from mapa.nucleo.relogio import hoje
 
@@ -31,10 +31,18 @@ def nao_existe(item: str, identificador: int) -> ErroDoMapa:
     return ErroDoMapa(o_que_faltou.format(identificador), f"{criar} ou informe um ID existente.")
 
 
-def _id_existente(conexao: sqlite3.Connection, valor: object, item: str) -> int:
-    identificador = validacao.identificador(valor, item)
-    if not repositorio.existe(conexao, item, identificador):
+def _exigir_item_em_montagem(conexao: sqlite3.Connection, item: str, identificador: int) -> None:
+    encontrado = repositorio.plano_do_item(conexao, item, identificador)
+    if encontrado is None:
         raise nao_existe(item, identificador)
+    plano, ano, concluido = encontrado
+    exigir_montagem(plano, ano, hoje(), concluido)
+
+
+def id_em_montagem(conexao: sqlite3.Connection, valor: object, item: str) -> int:
+    """O ID informado de um item que existe e cujo plano ainda pode mudar."""
+    identificador = validacao.identificador(valor, item)
+    _exigir_item_em_montagem(conexao, item, identificador)
     return identificador
 
 
@@ -74,8 +82,13 @@ def iniciar_plano(ano: object) -> int:
     with transacao_de_escrita() as conexao:
         data_de_hoje = hoje()
         ano_do_plano = validacao.ano(ano, data_de_hoje.year)
-        for identificador, ano_existente in repositorio.planos(conexao):
-            if estado(ano_existente, data_de_hoje) == EM_MONTAGEM:
+        for identificador, ano_existente, concluido in repositorio.planos(conexao):
+            if concluido and ano_existente == ano_do_plano:
+                raise ErroDoMapa(
+                    f"O plano de {ano_existente} já foi concluído, com o ID {identificador}.",
+                    "Use ver_plano para consultá-lo.",
+                )
+            if estado(ano_existente, data_de_hoje, concluido) == EM_MONTAGEM:
                 como_corrigir = (
                     "Use ver_plano para continuar."
                     if ano_existente == ano_do_plano
@@ -91,7 +104,7 @@ def iniciar_plano(ano: object) -> int:
 def definir_linha(plano: object, nome: object, descricao: object) -> int:
     """Cria uma linha no plano."""
     with transacao_de_escrita() as conexao:
-        id_do_plano = _id_existente(conexao, plano, "plano")
+        id_do_plano = id_em_montagem(conexao, plano, "plano")
         return repositorio.inserir_linha(
             conexao,
             id_do_plano,
@@ -103,7 +116,7 @@ def definir_linha(plano: object, nome: object, descricao: object) -> int:
 def definir_objetivo(linha: object, nome: object, descricao: object) -> int:
     """Cria um objetivo na linha."""
     with transacao_de_escrita() as conexao:
-        id_da_linha = _id_existente(conexao, linha, "linha")
+        id_da_linha = id_em_montagem(conexao, linha, "linha")
         return repositorio.inserir_objetivo(
             conexao,
             id_da_linha,
@@ -117,7 +130,7 @@ def definir_indicador(  # noqa: PLR0913, PLR0917
 ) -> int:
     """Cria um indicador no objetivo. Só a medida tem unidade e direção."""
     with transacao_de_escrita() as conexao:
-        id_do_objetivo = _id_existente(conexao, objetivo, "objetivo")
+        id_do_objetivo = id_em_montagem(conexao, objetivo, "objetivo")
         nome_aceito = _nome_livre(conexao, "indicador", id_do_objetivo, nome)
         descricao_aceita = validacao.descricao(descricao)
         tipo_aceito = validacao.tipo(tipo)
@@ -142,11 +155,8 @@ def definir_indicador(  # noqa: PLR0913, PLR0917
 def definir_metrica(indicador: object, inicio: object, fim: object, valor: object) -> int:
     """Cria a meta de um período no indicador."""
     with transacao_de_escrita() as conexao:
-        id_do_indicador = validacao.identificador(indicador, "indicador")
-        encontrado = repositorio.indicador_e_ano(conexao, id_do_indicador)
-        if encontrado is None:
-            raise nao_existe("indicador", id_do_indicador)
-        tipo, ano = encontrado
+        id_do_indicador = id_em_montagem(conexao, indicador, "indicador")
+        tipo, ano = cast("tuple[str, int]", repositorio.indicador_e_ano(conexao, id_do_indicador))
         primeiro_dia, ultimo_dia = validacao.periodo(inicio, fim, ano)
         meta = validacao.valor(valor, tipo)
         _periodo_livre(conexao, id_do_indicador, primeiro_dia, ultimo_dia)
@@ -156,7 +166,7 @@ def definir_metrica(indicador: object, inicio: object, fim: object, valor: objec
 def definir_pesos(plano: object, informados: object) -> int:
     """Grava de uma vez o peso de todas as linhas do plano, ou nenhum."""
     with transacao_de_escrita() as conexao:
-        id_do_plano = _id_existente(conexao, plano, "plano")
+        id_do_plano = id_em_montagem(conexao, plano, "plano")
         linhas = dict(repositorio.nomes_abaixo_de(conexao, "linha", id_do_plano))
         repositorio.gravar_pesos(conexao, pesos.conferir(informados, id_do_plano, linhas))
         return id_do_plano
@@ -167,8 +177,7 @@ def _item_existente(
 ) -> tuple[str, int]:
     item = validacao.tipo_de_item(tipo, aceitos)
     identificador = validacao.identificador(informado, item, "id")
-    if not repositorio.existe(conexao, item, identificador):
-        raise nao_existe(item, identificador)
+    _exigir_item_em_montagem(conexao, item, identificador)
     return item, identificador
 
 

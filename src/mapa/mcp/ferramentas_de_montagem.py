@@ -10,7 +10,7 @@ from mcp.server import MCPServer
 from pydantic import WithJsonSchema
 
 from mapa.nucleo.erros import ErroDoMapa
-from mapa.nucleo.plano.aplicacao import consulta, montagem
+from mapa.nucleo.plano.aplicacao import conclusao, consulta, montagem
 
 Inteiro = Annotated[Any, WithJsonSchema({"type": "integer"})]
 Numero = Annotated[Any, WithJsonSchema({"type": "number"})]
@@ -47,7 +47,10 @@ def _responder(acao: Callable[[], Resposta]) -> Resposta:
     try:
         return {"status": "success", **_para_json(acao())}
     except ErroDoMapa as erro:
-        return {"status": "error", "mensagem": f"{erro.o_que_faltou} {erro.como_corrigir}"}
+        recusa = {"status": "error", "mensagem": f"{erro.o_que_faltou} {erro.como_corrigir}"}
+        if isinstance(erro, conclusao.PlanoIncompleto):
+            return recusa | {"falta": erro.falta}
+        return recusa
 
 
 def iniciar_plano(ano: Inteiro = None) -> Resposta:
@@ -125,6 +128,11 @@ def ver_plano(plano: Inteiro = None) -> Resposta:
     return _responder(lambda: consulta.ver_plano(plano))
 
 
+def concluir_plano(plano: Inteiro = None) -> Resposta:
+    """Põe o plano completo para valer. Depois disso ele não muda mais."""
+    return _responder(lambda: conclusao.concluir_plano(plano))
+
+
 def registrar_ferramentas(servidor: MCPServer) -> None:
     """Põe as ferramentas de montagem no servidor."""
     for ferramenta in (
@@ -137,5 +145,6 @@ def registrar_ferramentas(servidor: MCPServer) -> None:
         corrigir_item,
         remover_item,
         ver_plano,
+        concluir_plano,
     ):
         servidor.add_tool(ferramenta)
