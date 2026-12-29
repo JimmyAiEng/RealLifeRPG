@@ -125,15 +125,20 @@ def rodar(ambiente: Ambiente) -> RodarComando:
 
 
 @pytest.fixture
-def endereco_da_interface(ambiente: Ambiente) -> Iterator[str]:
+def processo_da_interface(ambiente: Ambiente) -> Iterator[subprocess.Popen[str]]:
     """Abre `mapa web` numa porta livre e o encerra como a pessoa faria, com Ctrl+C."""
     with subprocess.Popen(
         [COMANDO, "web", "--porta", "0"], env=ambiente, stdout=subprocess.PIPE, text=True
     ) as processo:
-        assert processo.stdout is not None
-        yield processo.stdout.readline().strip().removeprefix("Interface em ")
+        yield processo
         processo.send_signal(signal.SIGINT)
         assert processo.wait(LIMITE_EM_SEGUNDOS) == 130
+
+
+@pytest.fixture
+def endereco_da_interface(processo_da_interface: subprocess.Popen[str]) -> str:
+    assert processo_da_interface.stdout is not None
+    return processo_da_interface.stdout.readline().strip().removeprefix("Interface em ")
 
 
 def chamar(portal: BlockingPortal, ia: Client, ferramenta: str, /, **campos: object) -> Resposta:
