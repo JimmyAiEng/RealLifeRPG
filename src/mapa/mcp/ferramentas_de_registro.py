@@ -24,7 +24,8 @@ def _para_json(valor: object) -> Any:
     return valor
 
 
-def _responder(acao: Callable[[], Resposta]) -> Resposta:
+def responder(acao: Callable[[], Resposta]) -> Resposta:
+    """Traduz o resultado ou a recusa para a resposta, mantendo os campos nulos."""
     try:
         return {"status": "success", **_para_json(acao())}
     except ErroDoMapa as erro:
@@ -36,7 +37,7 @@ def _responder(acao: Callable[[], Resposta]) -> Resposta:
 
 def listar_indicadores() -> Resposta:
     """Mostra a data de hoje e os indicadores do plano que está valendo, com os IDs e o andamento."""
-    return _responder(consulta.listar_indicadores)
+    return responder(consulta.listar_indicadores)
 
 
 def registrar_valor(
@@ -46,7 +47,7 @@ def registrar_valor(
     texto: TextoComoVeio = None,  # type: ignore[assignment]
 ) -> Resposta:
     """Grava o que a pessoa fez num indicador, na data AAAA-MM-DD do fato, com as palavras dela."""
-    return _responder(lambda: registrar.registrar_valor(indicador, data, valor, texto))
+    return responder(lambda: registrar.registrar_valor(indicador, data, valor, texto))
 
 
 def registrar_ferramentas(servidor: MCPServer) -> None:

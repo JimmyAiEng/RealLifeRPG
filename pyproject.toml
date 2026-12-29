@@ -156,6 +156,30 @@ source_modules = ["mapa.mcp", "mapa.web"]
 forbidden_modules = ["mapa.nucleo.mudanca.dominio", "mapa.nucleo.mudanca.infraestrutura"]
 allow_indirect_imports = true
 
+[[tool.importlinter.contracts]]
+name = "No andamento, a aplicação usa o domínio"
+type = "layers"
+layers = ["mapa.nucleo.andamento.aplicacao", "mapa.nucleo.andamento.dominio"]
+
+[[tool.importlinter.contracts]]
+name = "O domínio do andamento não conhece o banco"
+type = "forbidden"
+source_modules = ["mapa.nucleo.andamento.dominio"]
+forbidden_modules = ["sqlite3", "mapa.nucleo.banco"]
+
+[[tool.importlinter.contracts]]
+name = "O plano e o registro não conhecem o andamento"
+type = "forbidden"
+source_modules = ["mapa.nucleo.plano", "mapa.nucleo.registro"]
+forbidden_modules = ["mapa.nucleo.andamento"]
+
+[[tool.importlinter.contracts]]
+name = "MCP e web usam o andamento só pela aplicação"
+type = "forbidden"
+source_modules = ["mapa.mcp", "mapa.web"]
+forbidden_modules = ["mapa.nucleo.andamento.dominio"]
+allow_indirect_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests/unitario", "tests/integracao", "tests/e2e"]
 pythonpath = ["."]

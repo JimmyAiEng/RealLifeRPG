@@ -269,11 +269,6 @@ def plano_e_historico_como_estavam(
     assert plano_e_historico(portal, ia) == estado_anterior
 
 
-@then("as instruções do servidor contêm:")
-def instrucoes_contem(instrucoes: str, docstring: str) -> None:
-    assert docstring in instrucoes
-
-
 def test_logs_nao_mostram_o_motivo(
     portal: BlockingPortal, conectar_ia: ConectarIA, ambiente: Ambiente, tmp_path: Path
 ) -> None:
