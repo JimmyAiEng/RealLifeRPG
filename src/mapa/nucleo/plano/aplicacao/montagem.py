@@ -7,7 +7,7 @@ from typing import cast
 from mapa.nucleo.banco import transacao_de_escrita
 from mapa.nucleo.erros import ErroDoMapa
 from mapa.nucleo.plano.dominio import pesos, validacao
-from mapa.nucleo.plano.dominio.plano import EM_MONTAGEM, estado, exigir_montagem
+from mapa.nucleo.plano.dominio.plano import EM_MONTAGEM, estado, exigir_aberto, exigir_montagem
 from mapa.nucleo.plano.infraestrutura import repositorio
 from mapa.nucleo.relogio import hoje
 
@@ -31,18 +31,31 @@ def nao_existe(item: str, identificador: int) -> ErroDoMapa:
     return ErroDoMapa(o_que_faltou.format(identificador), f"{criar} ou informe um ID existente.")
 
 
-def _exigir_item_em_montagem(conexao: sqlite3.Connection, item: str, identificador: int) -> None:
+def _plano_do_item(conexao: sqlite3.Connection, item: str, identificador: int) -> tuple[int, int, bool]:
     encontrado = repositorio.plano_do_item(conexao, item, identificador)
     if encontrado is None:
         raise nao_existe(item, identificador)
-    plano, ano, concluido = encontrado
-    exigir_montagem(plano, ano, hoje(), concluido)
+    return encontrado
+
+
+def _exigir_item_aberto(conexao: sqlite3.Connection, item: str, identificador: int) -> bool:
+    """Recusa o item que não existe ou de plano encerrado, e diz se o plano foi concluído."""
+    plano, ano, concluido = _plano_do_item(conexao, item, identificador)
+    exigir_aberto(plano, ano, hoje())
+    return concluido
+
+
+def _id_aberto(conexao: sqlite3.Connection, valor: object, item: str) -> int:
+    identificador = validacao.identificador(valor, item)
+    _exigir_item_aberto(conexao, item, identificador)
+    return identificador
 
 
 def id_em_montagem(conexao: sqlite3.Connection, valor: object, item: str) -> int:
-    """O ID informado de um item que existe e cujo plano ainda pode mudar."""
+    """O ID informado de um item que existe e cujo plano está em montagem."""
     identificador = validacao.identificador(valor, item)
-    _exigir_item_em_montagem(conexao, item, identificador)
+    plano, ano, concluido = _plano_do_item(conexao, item, identificador)
+    exigir_montagem(plano, ano, hoje(), concluido)
     return identificador
 
 
@@ -103,7 +116,7 @@ def iniciar_plano(ano: object) -> int:
 
 def definir_linha(conexao: sqlite3.Connection, plano: object, nome: object, descricao: object) -> int:
     """Cria uma linha no plano."""
-    id_do_plano = id_em_montagem(conexao, plano, "plano")
+    id_do_plano = _id_aberto(conexao, plano, "plano")
     return repositorio.inserir_linha(
         conexao,
         id_do_plano,
@@ -114,7 +127,7 @@ def definir_linha(conexao: sqlite3.Connection, plano: object, nome: object, desc
 
 def definir_objetivo(conexao: sqlite3.Connection, linha: object, nome: object, descricao: object) -> int:
     """Cria um objetivo na linha."""
-    id_da_linha = id_em_montagem(conexao, linha, "linha")
+    id_da_linha = _id_aberto(conexao, linha, "linha")
     return repositorio.inserir_objetivo(
         conexao,
         id_da_linha,
@@ -133,7 +146,7 @@ def definir_indicador(  # noqa: PLR0913, PLR0917
     direcao: object,
 ) -> int:
     """Cria um indicador no objetivo. Só a medida tem unidade e direção."""
-    id_do_objetivo = id_em_montagem(conexao, objetivo, "objetivo")
+    id_do_objetivo = _id_aberto(conexao, objetivo, "objetivo")
     nome_aceito = _nome_livre(conexao, "indicador", id_do_objetivo, nome)
     descricao_aceita = validacao.descricao(descricao)
     tipo_aceito = validacao.tipo(tipo)
@@ -159,7 +172,7 @@ def definir_metrica(
     conexao: sqlite3.Connection, indicador: object, inicio: object, fim: object, valor: object
 ) -> int:
     """Cria a meta de um período no indicador."""
-    id_do_indicador = id_em_montagem(conexao, indicador, "indicador")
+    id_do_indicador = _id_aberto(conexao, indicador, "indicador")
     tipo, ano = cast("tuple[str, int]", repositorio.indicador_e_ano(conexao, id_do_indicador))
     primeiro_dia, ultimo_dia = validacao.periodo(inicio, fim, ano)
     meta = validacao.valor(valor, tipo)
@@ -169,7 +182,7 @@ def definir_metrica(
 
 def definir_pesos(conexao: sqlite3.Connection, plano: object, informados: object) -> int:
     """Grava de uma vez o peso de todas as linhas do plano, ou nenhum."""
-    id_do_plano = id_em_montagem(conexao, plano, "plano")
+    id_do_plano = _id_aberto(conexao, plano, "plano")
     linhas = dict(repositorio.nomes_abaixo_de(conexao, "linha", id_do_plano))
     repositorio.gravar_pesos(conexao, pesos.conferir(informados, id_do_plano, linhas))
     return id_do_plano
@@ -177,11 +190,10 @@ def definir_pesos(conexao: sqlite3.Connection, plano: object, informados: object
 
 def _item_existente(
     conexao: sqlite3.Connection, tipo: object, informado: object, aceitos: tuple[str, ...]
-) -> tuple[str, int]:
+) -> tuple[str, int, bool]:
     item = validacao.tipo_de_item(tipo, aceitos)
     identificador = validacao.identificador(informado, item, "id")
-    _exigir_item_em_montagem(conexao, item, identificador)
-    return item, identificador
+    return item, identificador, _exigir_item_aberto(conexao, item, identificador)
 
 
 def _corrigir_metrica(conexao: sqlite3.Connection, identificador: int, campos: dict[str, object]) -> None:
@@ -222,7 +234,7 @@ def corrigir_item(
     conexao: sqlite3.Connection, tipo: object, identificador: object, informados: dict[str, object]
 ) -> int:
     """Muda os campos informados de um item, com as regras da criação. Campo nulo não foi informado."""
-    item, id_do_item = _item_existente(conexao, tipo, identificador, validacao.ITENS_CORRIGIVEIS)
+    item, id_do_item, _ = _item_existente(conexao, tipo, identificador, validacao.ITENS_CORRIGIVEIS)
     campos = validacao.campos_da_correcao(item, informados)
     if item == "metrica":
         _corrigir_metrica(conexao, id_do_item, campos)
@@ -232,9 +244,12 @@ def corrigir_item(
 
 
 def remover_item(conexao: sqlite3.Connection, tipo: object, identificador: object) -> dict[str, int]:
-    """Apaga o item e o que está abaixo dele. A contagem de planos só aparece ao remover um plano."""
-    item, id_do_item = _item_existente(conexao, tipo, identificador, validacao.ITENS_REMOVIVEIS)
-    removidos = repositorio.remover(conexao, item, id_do_item)
+    """Tira o item e o que está abaixo dele. A contagem de planos só aparece ao remover um plano.
+
+    Na montagem, apaga. Em plano concluído, só marca como removido.
+    """
+    item, id_do_item, concluido = _item_existente(conexao, tipo, identificador, validacao.ITENS_REMOVIVEIS)
+    removidos = repositorio.remover(conexao, item, id_do_item, hoje() if concluido else None)
     if item != "plano":
         del removidos["planos"]
     return removidos
