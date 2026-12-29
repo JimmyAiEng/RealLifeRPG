@@ -35,6 +35,7 @@ Versões e licenças conferidas em 28/12/2026.
 | `starlette` | 1.11 | BSD-3-Clause | Interface web |
 | `uvicorn` | 0.58 | BSD-3-Clause | Servidor da interface web |
 | `platformdirs` | 4.16 | MIT | Pasta de dados de cada sistema operacional |
+| `pydantic` | 2.14 | MIT | Tipos dos campos que as ferramentas MCP mostram à IA |
 | `pytest` | 9.2 | MIT | Testes |
 | `pytest-bdd` | 9.0 | MIT | Cenários em Gherkin |
 | `playwright` | 1.66 | Apache-2.0 | Navegador nos testes, em Python e em npm |

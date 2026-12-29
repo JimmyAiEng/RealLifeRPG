@@ -8,17 +8,19 @@ import sys
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import AbstractContextManager
 from pathlib import Path
+from typing import TextIO
 
 import playwright
 import pytest
 from anyio.from_thread import BlockingPortal, start_blocking_portal
 from mcp import Client, StdioServerParameters
+from mcp.client.stdio import stdio_client
 
 COMANDO = str(Path(sys.executable).parent / "mapa")
 LIMITE_EM_SEGUNDOS = 30
 
 Ambiente = dict[str, str]
-ConectarIA = Callable[[], AbstractContextManager[Client]]
+ConectarIA = Callable[..., AbstractContextManager[Client]]
 RodarComando = Callable[..., subprocess.CompletedProcess[str]]
 
 
@@ -62,9 +64,11 @@ def portal() -> Iterator[BlockingPortal]:
 def conectar_ia(portal: BlockingPortal, ambiente: Ambiente) -> ConectarIA:
     """Abre uma conexão MCP com um processo próprio."""
 
-    def conectar() -> AbstractContextManager[Client]:
-        servidor = StdioServerParameters(command=COMANDO, args=["mcp"], env=ambiente)
-        return portal.wrap_async_context_manager(Client(servidor, read_timeout_seconds=LIMITE_EM_SEGUNDOS))
+    def conectar(hoje: str | None = None, log: TextIO = sys.stderr) -> AbstractContextManager[Client]:
+        data_fixa = {"MAPA_AGORA": f"{hoje}T12:00:00-03:00"} if hoje else {}
+        servidor = StdioServerParameters(command=COMANDO, args=["mcp"], env=ambiente | data_fixa)
+        transporte = stdio_client(servidor, errlog=log)
+        return portal.wrap_async_context_manager(Client(transporte, read_timeout_seconds=LIMITE_EM_SEGUNDOS))
 
     return conectar
 

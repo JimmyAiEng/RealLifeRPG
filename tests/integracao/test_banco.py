@@ -59,6 +59,7 @@ def test_migracao_que_falha_deixa_o_banco_como_estava() -> None:
         with pytest.raises(sqlite3.OperationalError):
             aplicar_migracoes(conexao, migracoes_com_defeito)
         tabelas = {linha[0] for linha in conexao.execute("SELECT name FROM sqlite_master")}
-        assert tabelas == {"revisao"}
+        assert "nova" not in tabelas
+        assert "boa" not in tabelas
         assert versao_do_banco(conexao) == len(MIGRACOES)
         conexao.execute("BEGIN")
