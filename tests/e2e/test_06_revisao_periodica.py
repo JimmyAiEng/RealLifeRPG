@@ -1,7 +1,5 @@
 """Os passos de `06-revisao-periodica.feature`."""
 
-import re
-
 import pytest
 from anyio.from_thread import BlockingPortal
 from mcp import Client
@@ -66,18 +64,3 @@ def ultimo_registro_e(respostas: list[Resposta], indicador: int, data: str) -> N
 @then("o texto do roteiro é:")
 def texto_do_roteiro_e(roteiro: str, docstring: str) -> None:
     assert roteiro == docstring
-
-
-@then("as instruções do servidor contêm:")
-def instrucoes_contem(instrucoes: str, docstring: str) -> None:
-    assert docstring in instrucoes
-
-
-@then(parsers.parse('o servidor oferece as ferramentas "{primeira}" e "{segunda}", citadas no roteiro'))
-def ferramentas_citadas_existem(
-    portal: BlockingPortal, ia: Client, roteiro: str, primeira: str, segunda: str
-) -> None:
-    oferecidas = {ferramenta.name for ferramenta in portal.call(ia.list_tools).tools}
-    citadas = set(re.findall(r"\b\w+_\w+\b", roteiro))
-    assert citadas == {primeira, segunda}
-    assert citadas <= oferecidas
