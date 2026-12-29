@@ -222,6 +222,26 @@ def concluir_historia(portal: BlockingPortal, ia: Client) -> None:
     criar(portal, ia, "concluir_plano", plano=1)
 
 
+def linhas_da_tabela(datatable: list[list[str]]) -> list[dict[str, str]]:
+    return [dict(zip(datatable[0], linha, strict=True)) for linha in datatable[1:]]
+
+
+def numero(celula: str) -> Any:
+    return None if celula == "nulo" else ast.literal_eval(celula)
+
+
+def registrar_linha(portal: BlockingPortal, ia: Client, linha: dict[str, str]) -> Resposta:
+    return chamar(
+        portal,
+        ia,
+        "registrar_valor",
+        indicador=int(linha["indicador"]),
+        data=linha["data"],
+        valor=numero(linha["valor"]),
+        texto=linha["texto"],
+    )
+
+
 @pytest.fixture
 def data_do_teste(ambiente: Ambiente) -> None:
     ambiente["MAPA_AGORA"] = "2026-12-29T12:00:00-03:00"
@@ -263,6 +283,25 @@ def ia_em_outra_data(conectar_ia: ConectarIA, ambiente: Ambiente, data: str) -> 
 def nova_ia_conectada(conectar_ia: ConectarIA) -> Iterator[Client]:
     with conectar_ia() as nova_ia:
         yield nova_ia
+
+
+@given("estes registros:")
+def estes_registros(
+    portal: BlockingPortal, ia: Client, respostas: list[Resposta], datatable: list[list[str]]
+) -> None:
+    for linha in linhas_da_tabela(datatable):
+        respostas.append(registrar_linha(portal, ia, linha))
+        assert respostas[-1]["status"] == "success", respostas[-1]
+
+
+@when("uma IA se conecta", target_fixture="instrucoes")
+def uma_ia_se_conecta(ia: Client) -> str | None:
+    return ia.instructions
+
+
+@then("as instruções do servidor pedem listar_indicadores antes de registrar")
+def instrucoes_pedem_listar(instrucoes: str) -> None:
+    assert "Antes de registrar_valor, chame listar_indicadores" in instrucoes
 
 
 @when(parsers.parse("a IA envia {comando}"))

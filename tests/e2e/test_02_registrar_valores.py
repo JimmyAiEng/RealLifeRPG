@@ -1,9 +1,7 @@
 """Os passos de `02-registrar-valores.feature`."""
 
-import ast
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any
 
 import pytest
 from anyio.from_thread import BlockingPortal
@@ -20,7 +18,10 @@ from tests.e2e.conftest import (
     concluir_historia,
     criar,
     enviar,
+    linhas_da_tabela,
     montar_historia,
+    numero,
+    registrar_linha,
     ver_plano,
 )
 
@@ -32,14 +33,6 @@ pytestmark = pytest.mark.usefixtures("data_do_teste")
 scenarios(FEATURE)
 
 
-def linhas_da_tabela(datatable: list[list[str]]) -> list[dict[str, str]]:
-    return [dict(zip(datatable[0], linha, strict=True)) for linha in datatable[1:]]
-
-
-def numero(celula: str) -> Any:
-    return None if celula == "nulo" else ast.literal_eval(celula)
-
-
 def metrica_esperada(linha: dict[str, str]) -> Resposta:
     return {
         "id": int(linha["métrica"]),
@@ -48,18 +41,6 @@ def metrica_esperada(linha: dict[str, str]) -> Resposta:
         "alvo": numero(linha["alvo"]),
         "progresso": linha["progresso"],
     }
-
-
-def registrar_linha(portal: BlockingPortal, ia: Client, linha: dict[str, str]) -> Resposta:
-    return chamar(
-        portal,
-        ia,
-        "registrar_valor",
-        indicador=int(linha["indicador"]),
-        data=linha["data"],
-        valor=numero(linha["valor"]),
-        texto=linha["texto"],
-    )
 
 
 def indicador_listado(resposta: Resposta, indicador: int) -> Resposta:
@@ -138,20 +119,6 @@ def indicador_com_um_periodo(  # noqa: PLR0913, PLR0917
     assert [(item["id"], item["inicio"], item["fim"]) for item in metricas] == [(metrica, inicio, fim)]
 
 
-@given("estes registros:")
-def estes_registros(
-    portal: BlockingPortal, ia: Client, respostas: list[Resposta], datatable: list[list[str]]
-) -> None:
-    for linha in linhas_da_tabela(datatable):
-        respostas.append(registrar_linha(portal, ia, linha))
-        assert respostas[-1]["status"] == "success", respostas[-1]
-
-
-@when("uma IA se conecta", target_fixture="instrucoes")
-def uma_ia_se_conecta(ia: Client) -> str | None:
-    return ia.instructions
-
-
 @when("a IA registra, em ordem:")
 def ia_registra_em_ordem(
     portal: BlockingPortal, ia: Client, respostas: list[Resposta], datatable: list[list[str]]
@@ -165,11 +132,6 @@ def as_duas_ias_enviam(
 ) -> None:
     with ThreadPoolExecutor(2) as executor:
         respostas.extend(executor.map(lambda conexao: enviar(portal, conexao, comando), [ia, nova_ia]))
-
-
-@then("as instruções do servidor pedem listar_indicadores antes de registrar")
-def instrucoes_pedem_listar(instrucoes: str) -> None:
-    assert "Antes de registrar_valor, chame listar_indicadores" in instrucoes
 
 
 @then(
