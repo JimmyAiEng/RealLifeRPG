@@ -19,9 +19,9 @@ from tests.e2e.conftest import (
     criar,
     enviar,
     linhas_da_tabela,
+    metrica_esperada,
     montar_historia,
     numero,
-    registrar_linha,
     ver_plano,
 )
 
@@ -33,24 +33,9 @@ pytestmark = pytest.mark.usefixtures("data_do_teste")
 scenarios(FEATURE)
 
 
-def metrica_esperada(linha: dict[str, str]) -> Resposta:
-    return {
-        "id": int(linha["métrica"]),
-        "antes": numero(linha["antes"]),
-        "depois": numero(linha["depois"]),
-        "alvo": numero(linha["alvo"]),
-        "progresso": linha["progresso"],
-    }
-
-
 def indicador_listado(resposta: Resposta, indicador: int) -> Resposta:
     (achado,) = [item for item in resposta["indicadores"] if item["id"] == indicador]
     return dict(achado)
-
-
-@given("um banco vazio")
-def banco_vazio(pasta: Path) -> None:
-    assert not list(pasta.iterdir())
 
 
 @given(parsers.parse("um plano concluído em que a métrica 1, de Cafés, vale {valor:d}"))
@@ -117,13 +102,6 @@ def indicador_com_um_periodo(  # noqa: PLR0913, PLR0917
         if indicador["nome"] == nome
     ]
     assert [(item["id"], item["inicio"], item["fim"]) for item in metricas] == [(metrica, inicio, fim)]
-
-
-@when("a IA registra, em ordem:")
-def ia_registra_em_ordem(
-    portal: BlockingPortal, ia: Client, respostas: list[Resposta], datatable: list[list[str]]
-) -> None:
-    respostas.extend(registrar_linha(portal, ia, linha) for linha in linhas_da_tabela(datatable))
 
 
 @when(parsers.parse("as duas IAs enviam {comando} ao mesmo tempo"))
@@ -208,26 +186,6 @@ def listar_mostra_o_atual(portal: BlockingPortal, ia: Client, metrica: int, atua
         item["atual"] for indicador in indicadores for item in indicador["metricas"] if item["id"] == metrica
     ]
     assert atuais == [atual]
-
-
-@then("as respostas são:")
-def as_respostas_sao(respostas: list[Resposta], datatable: list[list[str]]) -> None:
-    assert respostas == [
-        {"status": "success", "id": int(linha["id"]), "metricas": [metrica_esperada(linha)]}
-        for linha in linhas_da_tabela(datatable)
-    ]
-
-
-@then(parsers.parse('a métrica {metrica:d} passa de {antes} para {depois}, com progresso "{progresso}"'))
-def metrica_passa(respostas: list[Resposta], metrica: int, antes: str, depois: str, progresso: str) -> None:
-    assert respostas[-1]["status"] == "success", respostas[-1]
-    (mostrada,) = respostas[-1]["metricas"]
-    assert (mostrada["id"], mostrada["antes"], mostrada["depois"], mostrada["progresso"]) == (
-        metrica,
-        numero(antes),
-        numero(depois),
-        progresso,
-    )
 
 
 @then("a resposta mostra estas métricas:")
