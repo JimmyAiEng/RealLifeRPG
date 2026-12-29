@@ -16,7 +16,9 @@ from tests.e2e.conftest import (
     chamar,
     criar,
     enviar,
+    itens,
     montar_historia,
+    peso_na_tabela,
     ver_plano,
 )
 
@@ -26,15 +28,6 @@ pytestmark = pytest.mark.usefixtures("data_do_teste")
 
 
 scenarios(FEATURE)
-
-
-def itens(plano: Resposta) -> dict[str, list[Resposta]]:
-    """Os itens de cada nível do plano, em listas."""
-    linhas = plano["linhas"]
-    objetivos = [objetivo for linha in linhas for objetivo in linha["objetivos"]]
-    indicadores = [indicador for objetivo in objetivos for indicador in objetivo["indicadores"]]
-    metricas = [metrica for indicador in indicadores for metrica in indicador["metricas"]]
-    return {"linhas": linhas, "objetivos": objetivos, "indicadores": indicadores, "metricas": metricas}
 
 
 @given(parsers.parse('um banco vazio em "{data}"'))
@@ -127,12 +120,6 @@ def linha_recebe_o_id(
     assert respostas[-1] == {"status": "success", "id": identificador}
     linhas = ver_plano(portal, ia)["linhas"]
     assert [linha["id"] for linha in linhas if linha["nome"] == nome] == [identificador]
-
-
-@then(parsers.parse("o ver_plano mostra a métrica {metrica:d} com valor {valor:d}"))
-def mostra_o_valor_da_metrica(portal: BlockingPortal, ia: Client, metrica: int, valor: int) -> None:
-    metricas = itens(ver_plano(portal, ia))["metricas"]
-    assert [item["valor"] for item in metricas if item["id"] == metrica] == [valor]
 
 
 @then(
@@ -271,10 +258,6 @@ def mostra_o_estado(portal: BlockingPortal, ia: Client, estado: str) -> None:
     assert ver_plano(portal, ia)["estado"] == estado
 
 
-def como_na_tabela(pesos: set[float]) -> set[str]:
-    return {f"{peso:g}".replace(".", ",") for peso in pesos}
-
-
 @then("o ver_plano mostra estes pesos:")
 def mostra_os_pesos(portal: BlockingPortal, ia: Client, datatable: list[list[str]]) -> None:
     linhas = ver_plano(portal, ia)["linhas"]
@@ -284,8 +267,8 @@ def mostra_os_pesos(portal: BlockingPortal, ia: Client, datatable: list[list[str
         mostrados.append(
             (
                 linha["nome"],
-                como_na_tabela({indicador["peso"] for indicador in abaixo["indicadores"]}),
-                como_na_tabela({metrica["peso"] for metrica in abaixo["metricas"]}),
+                {peso_na_tabela(indicador["peso"]) for indicador in abaixo["indicadores"]},
+                {peso_na_tabela(metrica["peso"]) for metrica in abaixo["metricas"]},
             )
         )
     assert mostrados == [(nome, {indicador}, {metrica}) for nome, indicador, metrica in datatable[1:]]

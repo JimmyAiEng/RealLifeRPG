@@ -11,6 +11,7 @@ from mapa.nucleo.mudanca.aplicacao import mudar
 from mapa.nucleo.plano.aplicacao import conclusao, consulta, montagem
 
 MONTAGEM_TERMINOU = "O plano 1 já foi concluído, e a montagem terminou. Use ver_plano para consultá-lo."
+FALTA_O_MOTIVO = "O plano 1 está valendo, e toda mudança precisa de um motivo. Informe o campo motivo."
 
 
 def fixar_data(monkeypatch: pytest.MonkeyPatch, data: str) -> None:
@@ -28,13 +29,16 @@ ENCERRADO = (
     "O plano 1, de 2027, foi encerrado no fim do ano e só pode ser consultado. "
     "Inicie um plano para o ano atual."
 )
-COMANDOS_DE_MONTAGEM: list[Callable[[], object]] = [
-    lambda: conclusao.concluir_plano(1),
+COMANDOS_DE_MUDANCA: list[Callable[[], object]] = [
     lambda: mudar.definir_objetivo(1, "Outro", "Outro"),
     lambda: mudar.definir_indicador(1, "Outro", "Outro", "contagem", None, None),
     lambda: mudar.definir_metrica(1, "2027-07-01", "2027-12-31", 3),
     lambda: mudar.corrigir_item("linha", 1, {"nome": "Outro"}),
     lambda: mudar.remover_item("indicador", 1),
+]
+COMANDOS_DE_MONTAGEM: list[Callable[[], object]] = [
+    lambda: conclusao.concluir_plano(1),
+    *COMANDOS_DE_MUDANCA,
 ]
 
 
@@ -98,13 +102,22 @@ def test_metrica_que_termina_hoje_nao_esta_encerrada(monkeypatch: pytest.MonkeyP
     assert consulta.ver_plano(1)["estado"] == "valendo"
 
 
-@pytest.mark.parametrize("comando", COMANDOS_DE_MONTAGEM)
-def test_plano_concluido_nao_muda(comando: Callable[[], object]) -> None:
+def test_plano_concluido_nao_conclui_de_novo() -> None:
     criar_plano_completo()
     conclusao.concluir_plano(1)
     antes = revisao()
 
-    assert mensagem_da_recusa(comando) == MONTAGEM_TERMINOU
+    assert mensagem_da_recusa(lambda: conclusao.concluir_plano(1)) == MONTAGEM_TERMINOU
+    assert revisao() == antes
+
+
+@pytest.mark.parametrize("comando", COMANDOS_DE_MUDANCA)
+def test_plano_concluido_so_muda_com_motivo(comando: Callable[[], object]) -> None:
+    criar_plano_completo()
+    conclusao.concluir_plano(1)
+    antes = revisao()
+
+    assert mensagem_da_recusa(comando) == FALTA_O_MOTIVO
     assert revisao() == antes
 
 

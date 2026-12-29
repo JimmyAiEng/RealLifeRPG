@@ -37,6 +37,16 @@ MIGRACOES: Sequence[Migracao] = (
         "data TEXT NOT NULL, valor TEXT NOT NULL, texto TEXT NOT NULL, registrado_em TEXT NOT NULL) STRICT",
         "CREATE INDEX registro_por_indicador_e_data ON registro (indicador, data)",
     ),
+    (
+        "ALTER TABLE linha ADD COLUMN removido_em TEXT",
+        "ALTER TABLE objetivo ADD COLUMN removido_em TEXT",
+        "ALTER TABLE indicador ADD COLUMN removido_em TEXT",
+        "ALTER TABLE metrica ADD COLUMN removido_em TEXT",
+        "CREATE TABLE mudanca (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "plano INTEGER NOT NULL REFERENCES plano (id), "
+        "data TEXT NOT NULL, comando TEXT NOT NULL, item TEXT NOT NULL, "
+        "antes TEXT, depois TEXT, motivo TEXT NOT NULL) STRICT",
+    ),
 )
 
 

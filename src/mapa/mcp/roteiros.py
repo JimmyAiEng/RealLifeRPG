@@ -19,6 +19,12 @@ REVISAO_SEMANAL = "\n".join(
     )
 )
 
+SIM_ANTES_DE_MUDAR = (
+    "Quando o plano já estiver valendo, mostre à pessoa o que vai mudar e peça o sim "
+    "antes de enviar corrigir_item, remover_item ou um comando definir. "
+    "Em motivo, use as palavras da pessoa."
+)
+
 RESUMO_DA_REVISAO = (
     "Quando a pessoa pedir a revisão da semana, siga uma linha do plano por vez, "
     "pergunte o que ocorreu desde o ultimo_registro de cada indicador "

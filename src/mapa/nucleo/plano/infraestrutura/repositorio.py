@@ -9,26 +9,26 @@ from typing import cast
 from mapa.nucleo.plano.dominio.plano import Indicador, Linha, Metrica, Objetivo, Plano
 
 NOMES_POR_ITEM_ACIMA = {
-    "linha": "SELECT id, nome FROM linha WHERE plano = ?",
-    "objetivo": "SELECT id, nome FROM objetivo WHERE linha = ?",
-    "indicador": "SELECT id, nome FROM indicador WHERE objetivo = ?",
+    "linha": "SELECT id, nome FROM linha WHERE plano = ? AND removido_em IS NULL",
+    "objetivo": "SELECT id, nome FROM objetivo WHERE linha = ? AND removido_em IS NULL",
+    "indicador": "SELECT id, nome FROM indicador WHERE objetivo = ? AND removido_em IS NULL",
 }
 PLANO_DO_ITEM = {
     "plano": "SELECT plano.id, plano.ano, plano.concluido_em IS NOT NULL FROM plano WHERE plano.id = ?",
     "linha": "SELECT plano.id, plano.ano, plano.concluido_em IS NOT NULL FROM linha "
-    "JOIN plano ON plano.id = linha.plano WHERE linha.id = ?",
+    "JOIN plano ON plano.id = linha.plano WHERE linha.id = ? AND linha.removido_em IS NULL",
     "objetivo": "SELECT plano.id, plano.ano, plano.concluido_em IS NOT NULL FROM objetivo "
     "JOIN linha ON linha.id = objetivo.linha "
-    "JOIN plano ON plano.id = linha.plano WHERE objetivo.id = ?",
+    "JOIN plano ON plano.id = linha.plano WHERE objetivo.id = ? AND objetivo.removido_em IS NULL",
     "indicador": "SELECT plano.id, plano.ano, plano.concluido_em IS NOT NULL FROM indicador "
     "JOIN objetivo ON objetivo.id = indicador.objetivo "
     "JOIN linha ON linha.id = objetivo.linha "
-    "JOIN plano ON plano.id = linha.plano WHERE indicador.id = ?",
+    "JOIN plano ON plano.id = linha.plano WHERE indicador.id = ? AND indicador.removido_em IS NULL",
     "metrica": "SELECT plano.id, plano.ano, plano.concluido_em IS NOT NULL FROM metrica "
     "JOIN indicador ON indicador.id = metrica.indicador "
     "JOIN objetivo ON objetivo.id = indicador.objetivo "
     "JOIN linha ON linha.id = objetivo.linha "
-    "JOIN plano ON plano.id = linha.plano WHERE metrica.id = ?",
+    "JOIN plano ON plano.id = linha.plano WHERE metrica.id = ? AND metrica.removido_em IS NULL",
 }
 ITEM_ACIMA = {
     "linha": "SELECT plano FROM linha WHERE id = ?",
@@ -51,6 +51,20 @@ REMOCAO = {
     "indicador": "DELETE FROM indicador WHERE id = ?",
     "metrica": "DELETE FROM metrica WHERE id = ?",
 }
+MARCACAO = {
+    "linha": "UPDATE linha SET removido_em = ? WHERE id = ?",
+    "objetivo": "UPDATE objetivo SET removido_em = ? WHERE id = ?",
+    "indicador": "UPDATE indicador SET removido_em = ? WHERE id = ?",
+    "metrica": "UPDATE metrica SET removido_em = ? WHERE id = ?",
+}
+MARCACAO_DO_QUE_ESTA_ABAIXO = (
+    "UPDATE objetivo SET removido_em = ? WHERE removido_em IS NULL "
+    "AND linha IN (SELECT id FROM linha WHERE removido_em IS NOT NULL)",
+    "UPDATE indicador SET removido_em = ? WHERE removido_em IS NULL "
+    "AND objetivo IN (SELECT id FROM objetivo WHERE removido_em IS NOT NULL)",
+    "UPDATE metrica SET removido_em = ? WHERE removido_em IS NULL "
+    "AND indicador IN (SELECT id FROM indicador WHERE removido_em IS NOT NULL)",
+)
 
 
 def _inserir(conexao: sqlite3.Connection, comando: str, *campos: object) -> int:
@@ -97,7 +111,7 @@ def indicador_e_ano(conexao: sqlite3.Connection, identificador: int) -> tuple[st
 def metrica_do_periodo(conexao: sqlite3.Connection, indicador: int, inicio: date, fim: date) -> int | None:
     """O ID da métrica do indicador com exatamente este período."""
     encontrada = conexao.execute(
-        "SELECT id FROM metrica WHERE indicador = ? AND inicio = ? AND fim = ?",
+        "SELECT id FROM metrica WHERE indicador = ? AND inicio = ? AND fim = ? AND removido_em IS NULL",
         (indicador, inicio.isoformat(), fim.isoformat()),
     ).fetchone()
     return None if encontrada is None else int(encontrada[0])
@@ -143,17 +157,30 @@ def gravar_pesos(conexao: sqlite3.Connection, pesos: dict[int, Decimal]) -> None
 
 def _quantidades(conexao: sqlite3.Connection) -> dict[str, int]:
     cursor = conexao.execute(
-        "SELECT (SELECT count(*) FROM plano) AS planos, (SELECT count(*) FROM linha) AS linhas, "
-        "(SELECT count(*) FROM objetivo) AS objetivos, (SELECT count(*) FROM indicador) AS indicadores, "
-        "(SELECT count(*) FROM metrica) AS metricas"
+        "SELECT (SELECT count(*) FROM plano) AS planos, "
+        "(SELECT count(*) FROM linha WHERE removido_em IS NULL) AS linhas, "
+        "(SELECT count(*) FROM objetivo WHERE removido_em IS NULL) AS objetivos, "
+        "(SELECT count(*) FROM indicador WHERE removido_em IS NULL) AS indicadores, "
+        "(SELECT count(*) FROM metrica WHERE removido_em IS NULL) AS metricas"
     )
     return dict(zip((coluna[0] for coluna in cursor.description), cursor.fetchone(), strict=True))
 
 
-def remover(conexao: sqlite3.Connection, item: str, identificador: int) -> dict[str, int]:
-    """Apaga o item e o que está abaixo dele, e conta o que saiu de cada nível."""
+def remover(
+    conexao: sqlite3.Connection, item: str, identificador: int, removido_em: date | None = None
+) -> dict[str, int]:
+    """Tira o item e o que está abaixo dele, e conta o que saiu de cada nível.
+
+    Sem data, apaga. Com data, só marca como removido, e os registros ficam. O plano só se apaga.
+    """
     antes = _quantidades(conexao)
-    conexao.execute(REMOCAO[item], (identificador,))
+    if removido_em is None:
+        conexao.execute(REMOCAO[item], (identificador,))
+    else:
+        data = removido_em.isoformat()
+        conexao.execute(MARCACAO[item], (data, identificador))
+        for marcacao in MARCACAO_DO_QUE_ESTA_ABAIXO:
+            conexao.execute(marcacao, (data,))
     depois = _quantidades(conexao)
     return {nivel: antes[nivel] - depois[nivel] for nivel in antes}
 
@@ -211,7 +238,9 @@ def ler_indicador(conexao: sqlite3.Connection, identificador: int) -> Indicador:
     metricas = [
         _metrica(*encontrada)
         for encontrada in conexao.execute(
-            "SELECT id, inicio, fim, valor FROM metrica WHERE indicador = ? ORDER BY id", (identificador,)
+            "SELECT id, inicio, fim, valor FROM metrica "
+            "WHERE indicador = ? AND removido_em IS NULL ORDER BY id",
+            (identificador,),
         )
     ]
     return Indicador(identificador, nome, descricao, tipo, unidade, direcao, metricas)
@@ -228,7 +257,7 @@ def ler_plano(conexao: sqlite3.Connection, identificador: int) -> Plano | None:
         "JOIN indicador ON indicador.id = metrica.indicador "
         "JOIN objetivo ON objetivo.id = indicador.objetivo "
         "JOIN linha ON linha.id = objetivo.linha "
-        "WHERE linha.plano = ? ORDER BY metrica.id",
+        "WHERE linha.plano = ? AND metrica.removido_em IS NULL ORDER BY metrica.id",
         (identificador,),
     ):
         metricas[indicador].append(_metrica(*encontrada))
@@ -238,7 +267,7 @@ def ler_plano(conexao: sqlite3.Connection, identificador: int) -> Plano | None:
         "indicador.unidade, indicador.direcao FROM indicador "
         "JOIN objetivo ON objetivo.id = indicador.objetivo "
         "JOIN linha ON linha.id = objetivo.linha "
-        "WHERE linha.plano = ? ORDER BY indicador.id",
+        "WHERE linha.plano = ? AND indicador.removido_em IS NULL ORDER BY indicador.id",
         (identificador,),
     ):
         indicadores[objetivo].append(
@@ -247,7 +276,8 @@ def ler_plano(conexao: sqlite3.Connection, identificador: int) -> Plano | None:
     objetivos: defaultdict[int, list[Objetivo]] = defaultdict(list)
     for linha, id_do_objetivo, nome, descricao in conexao.execute(
         "SELECT objetivo.linha, objetivo.id, objetivo.nome, objetivo.descricao FROM objetivo "
-        "JOIN linha ON linha.id = objetivo.linha WHERE linha.plano = ? ORDER BY objetivo.id",
+        "JOIN linha ON linha.id = objetivo.linha "
+        "WHERE linha.plano = ? AND objetivo.removido_em IS NULL ORDER BY objetivo.id",
         (identificador,),
     ):
         objetivos[linha].append(Objetivo(id_do_objetivo, nome, descricao, indicadores[id_do_objetivo]))
@@ -260,7 +290,8 @@ def ler_plano(conexao: sqlite3.Connection, identificador: int) -> Plano | None:
             None if peso is None else Decimal(peso),
         )
         for id_da_linha, nome, descricao, peso in conexao.execute(
-            "SELECT id, nome, descricao, peso FROM linha WHERE plano = ? ORDER BY id", (identificador,)
+            "SELECT id, nome, descricao, peso FROM linha WHERE plano = ? AND removido_em IS NULL ORDER BY id",
+            (identificador,),
         )
     ]
     return Plano(identificador, plano[0], linhas)

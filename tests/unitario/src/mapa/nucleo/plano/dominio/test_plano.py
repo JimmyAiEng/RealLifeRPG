@@ -13,6 +13,7 @@ from mapa.nucleo.plano.dominio.plano import (
     Objetivo,
     Plano,
     estado,
+    exigir_aberto,
     exigir_montagem,
     exigir_nenhum_valendo,
     metricas_encerradas,
@@ -88,3 +89,27 @@ def test_plano_completo_nao_tem_o_que_falta() -> None:
     plano = plano_com([Metrica(1, date(2027, 1, 1), date(2027, 6, 30), Decimal(1))])
 
     assert o_que_falta(plano) == []
+
+
+@pytest.mark.parametrize("pesos", [[Decimal(100), None], [Decimal(70)]])
+def test_linha_nova_sem_peso_ou_linha_removida_deixam_os_pesos_por_definir(
+    pesos: list[Decimal | None],
+) -> None:
+    completo = plano_com([Metrica(1, date(2027, 1, 1), date(2027, 6, 30), Decimal(1))])
+    objetivos = completo.linhas[0].objetivos
+    linhas = [
+        Linha(numero, f"Linha {numero}", "Linha", objetivos, peso)
+        for numero, peso in enumerate(pesos, start=1)
+    ]
+
+    assert o_que_falta(Plano(1, 2027, linhas)) == ["Definir os pesos das linhas."]
+
+
+@pytest.mark.parametrize("hoje", [date(2026, 12, 29), date(2027, 12, 31)])
+def test_plano_nao_encerrado_aceita_mudanca(hoje: date) -> None:
+    exigir_aberto(1, 2027, hoje)
+
+
+def test_plano_encerrado_nao_esta_aberto() -> None:
+    with pytest.raises(ErroDoMapa, match="de 2027, foi encerrado no fim do ano"):
+        exigir_aberto(1, 2027, date(2028, 1, 1))

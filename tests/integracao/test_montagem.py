@@ -3,7 +3,6 @@
 from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
-from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -265,10 +264,10 @@ def test_pesos_gravados_aparecem_divididos() -> None:
     criar_duas_linhas_com_pesos()
     visto = consulta.ver_plano(1)
     carreira, pessoal = visto["linhas"]
-    cafes = carreira["objetivos"][0]["indicadores"][0]
+    cafes, sem_metrica = carreira["objetivos"][0]["indicadores"]
     assert (carreira["peso"], pessoal["peso"]) == (Decimal(70), Decimal(30))
-    assert cafes["peso"] == 35
-    assert [metrica["peso"] for metrica in cafes["metricas"]] == [Fraction(35, 2)] * 2
+    assert (cafes["peso"], sem_metrica["peso"]) == (70, None)
+    assert [metrica["peso"] for metrica in cafes["metricas"]] == [35, 35]
     assert "Definir os pesos das linhas." not in visto["falta"]
 
 

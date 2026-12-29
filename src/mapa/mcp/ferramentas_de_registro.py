@@ -3,17 +3,13 @@
 from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
-from typing import Annotated, Any
+from typing import Any
 
 from mcp.server import MCPServer
-from pydantic import SkipValidation, WithJsonSchema
 
-from mapa.mcp.ferramentas_de_montagem import Data, Inteiro, Numero, Resposta
+from mapa.mcp.ferramentas_de_montagem import Data, Inteiro, Numero, Resposta, TextoComoVeio
 from mapa.nucleo.erros import ErroDoMapa
 from mapa.nucleo.registro.aplicacao import consulta, registrar
-
-TextoComoVeio = Annotated[str, SkipValidation, WithJsonSchema({"type": "string"})]
-"""Anotado como `str` para o SDK não ler como JSON o que a pessoa disse. O núcleo confere o tipo."""
 
 
 def _para_json(valor: object) -> Any:

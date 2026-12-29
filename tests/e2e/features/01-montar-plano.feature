@@ -166,19 +166,6 @@ Funcionalidade: Montar o plano do ano por conversa
       Quando a IA envia concluir_plano(plano=1)
       Então a resposta tem status "success" e as métricas encerradas 1, 3, 5, 7, 9, 11, 13 e 15
 
-    Esquema do Cenário: Montar depois de concluir
-      Dado o plano da história concluído
-      Quando a IA envia <comando>
-      Então a mensagem é "O plano 1 já foi concluído, e a montagem terminou. Use ver_plano para consultá-lo."
-      E o plano continua como estava
-
-      Exemplos:
-        | comando                                                                    |
-        | definir_linha(plano=1, nome="Estudos", descricao="Aprender coisas novas")  |
-        | corrigir_item(tipo="metrica", id=1, valor=10)                              |
-        | remover_item(tipo="plano", id=1)                                           |
-        | definir_pesos(plano=1, pesos={1: 60.5, 2: 39.5})                           |
-
   Regra: O plano é encerrado sozinho no fim do ano
 
     Esquema do Cenário: Virada do ano
