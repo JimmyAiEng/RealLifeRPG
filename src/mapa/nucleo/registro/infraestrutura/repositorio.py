@@ -33,6 +33,14 @@ def registro_identico(conexao: sqlite3.Connection, envio: Envio) -> int | None:
     return None if encontrado is None else int(encontrado[0])
 
 
+def ultimos_registros(conexao: sqlite3.Connection) -> dict[int, date]:
+    """A data do fato mais recente de cada indicador que tem registro."""
+    return {
+        indicador: date.fromisoformat(data)
+        for indicador, data in conexao.execute("SELECT indicador, MAX(data) FROM registro GROUP BY indicador")
+    }
+
+
 def registros_do_indicador(conexao: sqlite3.Connection, indicador: int) -> list[Registro]:
     """Todos os registros do indicador, de qualquer data."""
     return [

@@ -6,6 +6,7 @@ from importlib.metadata import version
 from mcp.server import MCPServer
 
 from mapa.mcp import ferramentas_de_montagem, ferramentas_de_registro
+from mapa.mcp.roteiros import RESUMO_DA_REVISAO, REVISAO_SEMANAL
 from mapa.nucleo.banco import preparar_banco
 
 registro_de_log = logging.getLogger(__name__)
@@ -21,7 +22,17 @@ def servir() -> None:
     """Prepara o banco e atende uma IA até ela encerrar a conexão."""
     preparar_banco()
     registro_de_log.info("Servidor MCP pronto")
-    servidor = MCPServer("RealLifeRPG", version=version("reallife-rpg"), instructions=INSTRUCOES)
+    servidor = MCPServer(
+        "RealLifeRPG",
+        version=version("reallife-rpg"),
+        instructions=f"{INSTRUCOES} {RESUMO_DA_REVISAO}",
+    )
     ferramentas_de_montagem.registrar_ferramentas(servidor)
     ferramentas_de_registro.registrar_ferramentas(servidor)
+
+    @servidor.prompt(name="revisao_semanal")
+    def revisao_semanal() -> str:
+        """Roteiro para fazer a revisão da semana com a pessoa."""
+        return REVISAO_SEMANAL
+
     servidor.run()

@@ -58,11 +58,13 @@ def listar_indicadores() -> dict[str, Any]:
     with transacao_de_leitura() as conexao:
         data_de_hoje = hoje()
         plano = _plano_que_vale(conexao, data_de_hoje)
+        ultimos = repositorio.ultimos_registros(conexao)
         indicadores = [
             {"id": indicador.id, "nome": indicador.nome, "descricao": indicador.descricao}
             | {"linha": linha.nome, "objetivo": objetivo.nome, "tipo": indicador.tipo}
             | ({} if indicador.unidade is None else {"unidade": indicador.unidade})
             | ({} if indicador.direcao is None else {"direcao": indicador.direcao})
+            | {"ultimo_registro": ultimos.get(indicador.id)}
             | {"metricas": _andamento(conexao, indicador, data_de_hoje)}
             for linha in plano.linhas
             for objetivo in linha.objetivos
