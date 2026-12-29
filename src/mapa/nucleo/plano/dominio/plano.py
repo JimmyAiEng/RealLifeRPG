@@ -75,15 +75,19 @@ def estado(ano: int, hoje: date, concluido: bool) -> str:
     return VALENDO if concluido else EM_MONTAGEM
 
 
-def exigir_montagem(plano: int, ano: int, hoje: date, concluido: bool) -> None:
-    """Recusa mudar um plano encerrado ou concluído."""
-    situacao = estado(ano, hoje, concluido)
-    if situacao == ENCERRADO:
+def exigir_aberto(plano: int, ano: int, hoje: date) -> None:
+    """Recusa mudar um plano encerrado."""
+    if estado(ano, hoje, concluido=False) == ENCERRADO:
         raise ErroDoMapa(
             f"O plano {plano}, de {ano}, foi encerrado no fim do ano e só pode ser consultado.",
             "Inicie um plano para o ano atual.",
         )
-    if situacao == VALENDO:
+
+
+def exigir_montagem(plano: int, ano: int, hoje: date, concluido: bool) -> None:
+    """Recusa mudar um plano encerrado ou concluído."""
+    exigir_aberto(plano, ano, hoje)
+    if estado(ano, hoje, concluido) == VALENDO:
         raise ErroDoMapa(
             f"O plano {plano} já foi concluído, e a montagem terminou.", "Use ver_plano para consultá-lo."
         )

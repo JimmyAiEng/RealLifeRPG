@@ -23,14 +23,15 @@ def indicador(identificador: int, metricas: list[Metrica]) -> Indicador:
 
 def test_divide_por_igual_sem_arredondar() -> None:
     primeiro = Objetivo(1, "A", "A", [indicador(1, [metrica(1), metrica(2)]), indicador(2, [])])
-    segundo = Objetivo(2, "B", "B", [indicador(3, [metrica(3)])])
+    segundo = Objetivo(2, "B", "B", [indicador(3, [metrica(3)]), indicador(4, [metrica(4)])])
     plano = Plano(1, 2027, [Linha(1, "Carreira", "C", [primeiro, segundo], Decimal(100))])
 
     linha = pesos.dividir(plano).linhas[0]
 
     indicadores = [item for objetivo in linha.objetivos for item in objetivo.indicadores]
     assert linha.peso == Decimal(100)
-    assert [item.peso for item in indicadores] == [Fraction(100, 3)] * 3
+    terco = Fraction(100, 3)
+    assert [item.peso for item in indicadores] == [terco, None, terco, terco]
     assert [item.peso for item in indicadores[0].metricas] == [Fraction(50, 3)] * 2
     assert indicadores[2].metricas[0].peso == Fraction(100, 3)
 

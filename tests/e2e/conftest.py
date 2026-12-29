@@ -167,6 +167,19 @@ def ver_plano(portal: BlockingPortal, ia: Client, plano: int = 1) -> Resposta:
     return chamar(portal, ia, "ver_plano", plano=plano)
 
 
+def itens(plano: Resposta) -> dict[str, list[Resposta]]:
+    """Os itens de cada nível do plano, em listas."""
+    linhas = plano["linhas"]
+    objetivos = [objetivo for linha in linhas for objetivo in linha["objetivos"]]
+    indicadores = [indicador for objetivo in objetivos for indicador in objetivo["indicadores"]]
+    metricas = [metrica for indicador in indicadores for metrica in indicador["metricas"]]
+    return {"linhas": linhas, "objetivos": objetivos, "indicadores": indicadores, "metricas": metricas}
+
+
+def peso_na_tabela(peso: float | None) -> str:
+    return "nulo" if peso is None else f"{peso:g}".replace(".", ",")
+
+
 def montar_historia(
     portal: BlockingPortal, ia: Client, variacoes: Mapping[str, ValoresPorPeriodo] | None = None
 ) -> None:
@@ -318,6 +331,12 @@ def resposta_tem_status(respostas: list[Resposta], status: str) -> None:
 def mensagem_e(respostas: list[Resposta], mensagem: str) -> None:
     sem_a_lista = {campo: valor for campo, valor in respostas[-1].items() if campo != "falta"}
     assert sem_a_lista == {"status": "error", "mensagem": mensagem}
+
+
+@then(parsers.parse("o ver_plano mostra a métrica {metrica:d} com valor {valor:d}"))
+def mostra_o_valor_da_metrica(portal: BlockingPortal, ia: Client, metrica: int, valor: int) -> None:
+    metricas = itens(ver_plano(portal, ia))["metricas"]
+    assert [item["valor"] for item in metricas if item["id"] == metrica] == [valor]
 
 
 @then(parsers.parse('o que falta é "{falta}"'))

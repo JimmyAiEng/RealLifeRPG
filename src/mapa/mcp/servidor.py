@@ -6,7 +6,7 @@ from importlib.metadata import version
 from mcp.server import MCPServer
 
 from mapa.mcp import ferramentas_de_montagem, ferramentas_de_prova, ferramentas_de_registro
-from mapa.mcp.roteiros import RESUMO_DA_PROVA, RESUMO_DA_REVISAO, REVISAO_SEMANAL
+from mapa.mcp.roteiros import RESUMO_DA_PROVA, RESUMO_DA_REVISAO, REVISAO_SEMANAL, SIM_ANTES_DE_MUDAR
 from mapa.nucleo.banco import preparar_banco
 
 registro_de_log = logging.getLogger(__name__)
@@ -25,7 +25,7 @@ def servir() -> None:
     servidor = MCPServer(
         "RealLifeRPG",
         version=version("reallife-rpg"),
-        instructions=f"{INSTRUCOES} {RESUMO_DA_REVISAO} {RESUMO_DA_PROVA}",
+        instructions=f"{INSTRUCOES} {RESUMO_DA_REVISAO} {RESUMO_DA_PROVA} {SIM_ANTES_DE_MUDAR}",
     )
     ferramentas_de_montagem.registrar_ferramentas(servidor)
     ferramentas_de_registro.registrar_ferramentas(servidor)
