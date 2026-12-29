@@ -2,10 +2,15 @@
   color-scheme: dark;
   --fundo: #0b2429;
   --texto: #f5ead2;
+  --atraso: #ff6a4d;
 }
 
 * {
   box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
 }
 
 body {
@@ -19,8 +24,185 @@ main {
   padding: 16px;
 }
 
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
 h1 {
   margin: 0;
   font-size: 32px;
   line-height: 1.1;
+}
+
+h2,
+h3 {
+  margin: 12px 0 4px;
+  line-height: 1.2;
+}
+
+p {
+  margin: 4px 0;
+}
+
+ul {
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  margin: 4px 0;
+}
+
+select,
+button {
+  border: 1px solid var(--texto);
+  border-radius: 6px;
+  background: var(--fundo);
+  color: inherit;
+  font: inherit;
+}
+
+button {
+  padding: 2px 8px;
+  text-align: left;
+  cursor: pointer;
+}
+
+#conteudo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+
+@media (min-width: 900px) {
+  #conteudo {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    align-items: start;
+  }
+}
+
+#arvore {
+  display: block;
+  width: 100%;
+  height: min(100vw, 82vh);
+}
+
+#painel {
+  overflow-wrap: anywhere;
+}
+
+.registros li span {
+  display: inline-block;
+  margin-right: 4px;
+}
+
+.cor-0 {
+  --cor: #ff9a5f;
+}
+
+.cor-1 {
+  --cor: #7bd88f;
+}
+
+.cor-2 {
+  --cor: #7cc8ff;
+}
+
+.cor-3 {
+  --cor: #ff8fb0;
+}
+
+.cor-4 {
+  --cor: #f4cf5b;
+}
+
+.cor-5 {
+  --cor: #c3a6ff;
+}
+
+.cor-6 {
+  --cor: #5fd6c9;
+}
+
+.cor-7 {
+  --cor: #e0b38c;
+}
+
+#arvore [data-item],
+#arvore [data-alvo] {
+  cursor: pointer;
+}
+
+#arvore line {
+  stroke: var(--cor);
+  stroke-opacity: 0.55;
+  stroke-width: 2;
+}
+
+#arvore .corpo {
+  fill: var(--fundo);
+  stroke: var(--cor, var(--texto));
+  stroke-width: 3;
+}
+
+#arvore .nivel-metrica .corpo {
+  stroke-opacity: 0.45;
+}
+
+#arvore .sem-metrica .corpo {
+  stroke-dasharray: 5 4;
+}
+
+#arvore .arco {
+  fill: none;
+  stroke: var(--cor);
+  stroke-width: 5;
+}
+
+#arvore .atrasada .corpo,
+#arvore .atrasada .arco {
+  stroke: var(--atraso);
+}
+
+#arvore .marca circle {
+  fill: var(--atraso);
+}
+
+#arvore .marca text {
+  fill: var(--fundo);
+  font-weight: 700;
+}
+
+#arvore .destaque {
+  display: none;
+  fill: none;
+  stroke: var(--texto);
+  stroke-width: 3;
+}
+
+#arvore .escolhido .destaque {
+  display: inline;
+}
+
+#arvore text {
+  fill: var(--texto);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+#arvore .numero,
+#arvore .marca text {
+  font-size: 11px;
+}
+
+#arvore .nomes text {
+  paint-order: stroke;
+  stroke: var(--fundo);
+  stroke-width: 0.25em;
 }
