@@ -8,6 +8,7 @@ import signal
 import subprocess
 import sys
 from collections.abc import Callable, Iterator, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any, TextIO, cast
@@ -17,10 +18,13 @@ import pytest
 from anyio.from_thread import BlockingPortal, start_blocking_portal
 from mcp import Client, StdioServerParameters
 from mcp.client.stdio import stdio_client
+from playwright.sync_api import Locator, Page, expect
 from pytest_bdd import given, parsers, then, when
 
 COMANDO = str(Path(sys.executable).parent / "mapa")
 LIMITE_EM_SEGUNDOS = 30
+PRAZO_DA_ATUALIZACAO = 2000
+NIVEIS = {"linha": "linha", "objetivo": "objetivo", "indicador": "indicador", "métrica": "metrica"}
 
 Ambiente = dict[str, str]
 ConectarIA = Callable[..., AbstractContextManager[Client]]
@@ -394,6 +398,56 @@ def metrica_passa(respostas: list[Resposta], metrica: int, antes: str, depois: s
         numero(depois),
         progresso,
     )
+
+
+@when(parsers.parse("as duas IAs enviam {comando} ao mesmo tempo"))
+def as_duas_ias_enviam(
+    portal: BlockingPortal, ia: Client, nova_ia: Client, respostas: list[Resposta], comando: str
+) -> None:
+    with ThreadPoolExecutor(2) as executor:
+        respostas.extend(executor.map(lambda conexao: enviar(portal, conexao, comando), [ia, nova_ia]))
+
+
+@then('uma resposta tem status "success" e a outra tem status "error"')
+def um_sucesso_e_um_erro(respostas: list[Resposta]) -> None:
+    assert sorted(resposta["status"] for resposta in respostas[-2:]) == ["error", "success"]
+
+
+@then(parsers.parse('a resposta tem status "success", ID {identificador:d} e nenhuma métrica'))
+def aceito_sem_metrica(respostas: list[Resposta], identificador: int) -> None:
+    assert respostas[-1] == {"status": "success", "id": identificador, "metricas": []}
+
+
+@given(parsers.parse("o indicador {indicador:d}, Viagens curtas, removido com motivo"))
+def indicador_removido(portal: BlockingPortal, ia: Client, indicador: int) -> None:
+    resposta = chamar(
+        portal, ia, "remover_item", tipo="indicador", id=indicador, motivo="Ajuste no meio do ano"
+    )
+    assert resposta["status"] == "success", resposta
+
+
+def abrir(page: Page, endereco: str) -> None:
+    page.goto(endereco)
+    pronta = page.get_by_role("tree").or_(page.get_by_text("Nenhum plano ainda"))
+    expect(pronta.filter(visible=True)).to_be_visible()
+
+
+def no_da_arvore(page: Page, item: str) -> Locator:
+    nivel, identificador = item.split()
+    return page.locator(f'[data-item="{NIVEIS[nivel]}-{identificador}"]')
+
+
+def indicador_de_nome(page: Page, nome: str) -> Locator:
+    return page.get_by_role("treeitem", name=f"{nome}, indicador", exact=True)
+
+
+def painel(page: Page) -> Locator:
+    return page.get_by_role("complementary")
+
+
+@then(parsers.parse('a métrica {metrica:d} mostra progresso "{progresso}"'))
+def metrica_mostra_progresso(page: Page, metrica: int, progresso: str) -> None:
+    expect(no_da_arvore(page, f"métrica {metrica}").locator(".numero")).to_have_text(progresso)
 
 
 @then("as instruções do servidor contêm:")

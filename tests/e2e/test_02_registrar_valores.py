@@ -1,12 +1,11 @@
 """Os passos de `02-registrar-valores.feature`."""
 
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
 from anyio.from_thread import BlockingPortal
 from mcp import Client
-from pytest_bdd import given, parsers, scenarios, then, when
+from pytest_bdd import given, parsers, scenarios, then
 
 from tests.e2e.conftest import (
     HISTORIA,
@@ -17,7 +16,6 @@ from tests.e2e.conftest import (
     chamar,
     concluir_historia,
     criar,
-    enviar,
     linhas_da_tabela,
     metrica_esperada,
     montar_historia,
@@ -104,14 +102,6 @@ def indicador_com_um_periodo(  # noqa: PLR0913, PLR0917
     assert [(item["id"], item["inicio"], item["fim"]) for item in metricas] == [(metrica, inicio, fim)]
 
 
-@when(parsers.parse("as duas IAs enviam {comando} ao mesmo tempo"))
-def as_duas_ias_enviam(
-    portal: BlockingPortal, ia: Client, nova_ia: Client, respostas: list[Resposta], comando: str
-) -> None:
-    with ThreadPoolExecutor(2) as executor:
-        respostas.extend(executor.map(lambda conexao: enviar(portal, conexao, comando), [ia, nova_ia]))
-
-
 @then(
     parsers.parse(
         'a resposta traz o plano {plano:d}, o ano {ano:d}, hoje "{hoje}" '
@@ -194,21 +184,11 @@ def mostra_estas_metricas(respostas: list[Resposta], datatable: list[list[str]])
     assert respostas[-1]["metricas"] == [metrica_esperada(linha) for linha in linhas_da_tabela(datatable)]
 
 
-@then(parsers.parse('a resposta tem status "success", ID {identificador:d} e nenhuma métrica'))
-def aceito_sem_metrica(respostas: list[Resposta], identificador: int) -> None:
-    assert respostas[-1] == {"status": "success", "id": identificador, "metricas": []}
-
-
 @then(parsers.parse('a resposta tem status "success" e ID {identificador:d}, sem aviso'))
 def aceito_sem_aviso(respostas: list[Resposta], identificador: int) -> None:
     resposta = respostas[-1]
     assert set(resposta) == {"status", "id", "metricas"}, resposta
     assert (resposta["status"], resposta["id"]) == ("success", identificador)
-
-
-@then('uma resposta tem status "success" e a outra tem status "error"')
-def um_sucesso_e_um_erro(respostas: list[Resposta]) -> None:
-    assert sorted(resposta["status"] for resposta in respostas) == ["error", "success"]
 
 
 @then("nada foi gravado")

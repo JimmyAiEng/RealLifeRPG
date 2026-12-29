@@ -33,6 +33,12 @@ RESUMO_DO_ANDAMENTO = (
     "Mostre os números em tom neutro e deixe a pessoa escolher o próximo passo."
 )
 
+CORRECAO_DE_REGISTRO = (
+    "Para corrigir um registro errado, ache-o com listar_registros, anule com anular_registro "
+    "e registre o valor certo. Se mais de um puder ser o errado, pergunte à pessoa qual é. "
+    "Em motivo, use as palavras dela."
+)
+
 RESUMO_DA_REVISAO = (
     "Quando a pessoa pedir a revisão da semana, siga uma linha do plano por vez, "
     "pergunte o que ocorreu desde o ultimo_registro de cada indicador "

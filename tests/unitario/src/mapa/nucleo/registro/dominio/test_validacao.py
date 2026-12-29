@@ -176,3 +176,61 @@ def test_data_futura() -> None:
     assert mensagem_da_recusa(lambda: validacao.recusar_data_futura(amanha, HOJE)) == (
         "A data 21/04/2027 ainda não chegou. Registre o que ocorreu até hoje, 20/04/2027."
     )
+
+
+@pytest.mark.parametrize(
+    ("indicador", "mensagem"),
+    [
+        (None, "Falta o ID do indicador. Use listar_indicadores para ver os IDs."),
+        ("1", "O ID do indicador precisa ser um número inteiro. Use listar_indicadores para ver os IDs."),
+        (True, "O ID do indicador precisa ser um número inteiro. Use listar_indicadores para ver os IDs."),
+        (1.0, "O ID do indicador precisa ser um número inteiro. Use listar_indicadores para ver os IDs."),
+    ],
+)
+def test_indicador_a_listar_recusado(indicador: object, mensagem: str) -> None:
+    assert mensagem_da_recusa(lambda: validacao.identificador_a_listar(indicador)) == mensagem
+
+
+def test_indicador_a_listar_inteiro() -> None:
+    assert validacao.identificador_a_listar(99) == 99
+
+
+@pytest.mark.parametrize(
+    ("identificador", "motivo", "faltam"),
+    [
+        (1, "Engano", []),
+        (0, 5, []),
+        (1, None, ["Informe o motivo."]),
+        (1, "  ", ["Informe o motivo."]),
+        (None, None, ["Informe o ID do registro.", "Informe o motivo."]),
+    ],
+)
+def test_campos_da_anulacao_que_faltam(identificador: object, motivo: object, faltam: list[str]) -> None:
+    assert validacao.campos_da_anulacao_que_faltam(identificador, motivo) == faltam
+
+
+def test_anulacao_guarda_o_motivo_sem_espacos_nas_pontas() -> None:
+    motivo = "a" * 1000
+
+    assert validacao.conferir_anulacao(3, f"  {motivo}  ") == (3, motivo)
+
+
+@pytest.mark.parametrize(
+    ("identificador", "motivo", "mensagem"),
+    [
+        (
+            "café",
+            5,
+            "O ID do registro precisa ser um número inteiro. Use listar_registros para ver os IDs.",
+        ),
+        (
+            True,
+            "Engano",
+            "O ID do registro precisa ser um número inteiro. Use listar_registros para ver os IDs.",
+        ),
+        (1, 5, "O motivo precisa ser um texto. Informe o campo motivo como texto."),
+        (1, "a" * 1001, "O motivo tem 1.001 caracteres, e o limite é 1.000. Use um motivo mais curto."),
+    ],
+)
+def test_anulacao_com_campo_no_formato_errado(identificador: object, motivo: object, mensagem: str) -> None:
+    assert mensagem_da_recusa(lambda: validacao.conferir_anulacao(identificador, motivo)) == mensagem
