@@ -342,3 +342,60 @@ def mostra_o_valor_da_metrica(portal: BlockingPortal, ia: Client, metrica: int, 
 @then(parsers.parse('o que falta é "{falta}"'))
 def o_que_falta_e(respostas: list[Resposta], falta: str) -> None:
     assert " ".join(respostas[-1]["falta"]) == falta
+
+
+def metrica_esperada(linha: dict[str, str]) -> Resposta:
+    return {
+        "id": int(linha["métrica"]),
+        "antes": numero(linha["antes"]),
+        "depois": numero(linha["depois"]),
+        "alvo": numero(linha["alvo"]),
+        "progresso": linha["progresso"],
+    }
+
+
+@given("um banco vazio")
+def banco_vazio(pasta: Path) -> None:
+    assert not list(pasta.iterdir())
+
+
+@when("a IA registra, em ordem:")
+def ia_registra_em_ordem(
+    portal: BlockingPortal, ia: Client, respostas: list[Resposta], datatable: list[list[str]]
+) -> None:
+    respostas.extend(registrar_linha(portal, ia, linha) for linha in linhas_da_tabela(datatable))
+
+
+@then("as respostas são:")
+def as_respostas_sao(respostas: list[Resposta], datatable: list[list[str]]) -> None:
+    assert respostas == [
+        {"status": "success", "id": int(linha["id"]), "metricas": [metrica_esperada(linha)]}
+        for linha in linhas_da_tabela(datatable)
+    ]
+
+
+@then(parsers.parse('a métrica {metrica:d} passa de {antes} para {depois}, com progresso "{progresso}"'))
+def metrica_passa(respostas: list[Resposta], metrica: int, antes: str, depois: str, progresso: str) -> None:
+    assert respostas[-1]["status"] == "success", respostas[-1]
+    (mostrada,) = respostas[-1]["metricas"]
+    assert (mostrada["id"], mostrada["antes"], mostrada["depois"], mostrada["progresso"]) == (
+        metrica,
+        numero(antes),
+        numero(depois),
+        progresso,
+    )
+
+
+@then("as instruções do servidor contêm:")
+def instrucoes_contem(instrucoes: str, docstring: str) -> None:
+    assert docstring in instrucoes
+
+
+@then(parsers.parse('o servidor oferece as ferramentas "{primeira}" e "{segunda}", citadas no roteiro'))
+def ferramentas_citadas_existem(
+    portal: BlockingPortal, ia: Client, roteiro: str, primeira: str, segunda: str
+) -> None:
+    oferecidas = {ferramenta.name for ferramenta in portal.call(ia.list_tools).tools}
+    citadas = set(re.findall(r"\b\w+_\w+\b", roteiro)) - {"ultimo_registro"}
+    assert citadas == {primeira, segunda}
+    assert citadas <= oferecidas
