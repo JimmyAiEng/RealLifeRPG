@@ -5,16 +5,23 @@ from importlib.metadata import version
 
 from mcp.server import MCPServer
 
-from mapa.mcp.ferramentas_de_montagem import registrar_ferramentas
+from mapa.mcp import ferramentas_de_montagem, ferramentas_de_registro
 from mapa.nucleo.banco import preparar_banco
 
 registro_de_log = logging.getLogger(__name__)
+
+INSTRUCOES = (
+    "Antes de registrar_valor, chame listar_indicadores para saber os IDs dos indicadores e a data de hoje. "
+    "Se não estiver claro qual é o indicador, pergunte à pessoa. "
+    "No campo texto, guarde as palavras da pessoa."
+)
 
 
 def servir() -> None:
     """Prepara o banco e atende uma IA até ela encerrar a conexão."""
     preparar_banco()
     registro_de_log.info("Servidor MCP pronto")
-    servidor = MCPServer("RealLifeRPG", version=version("reallife-rpg"))
-    registrar_ferramentas(servidor)
+    servidor = MCPServer("RealLifeRPG", version=version("reallife-rpg"), instructions=INSTRUCOES)
+    ferramentas_de_montagem.registrar_ferramentas(servidor)
+    ferramentas_de_registro.registrar_ferramentas(servidor)
     servidor.run()

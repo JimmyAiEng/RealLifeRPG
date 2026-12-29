@@ -100,6 +100,34 @@ source_modules = ["mapa.mcp", "mapa.web"]
 forbidden_modules = ["mapa.nucleo.plano.dominio", "mapa.nucleo.plano.infraestrutura"]
 allow_indirect_imports = true
 
+[[tool.importlinter.contracts]]
+name = "No registro, a aplicação usa a infraestrutura, que usa o domínio"
+type = "layers"
+layers = [
+    "mapa.nucleo.registro.aplicacao",
+    "mapa.nucleo.registro.infraestrutura",
+    "mapa.nucleo.registro.dominio",
+]
+
+[[tool.importlinter.contracts]]
+name = "O domínio do registro não conhece o banco"
+type = "forbidden"
+source_modules = ["mapa.nucleo.registro.dominio"]
+forbidden_modules = ["sqlite3", "mapa.nucleo.banco"]
+
+[[tool.importlinter.contracts]]
+name = "O plano não conhece o registro"
+type = "forbidden"
+source_modules = ["mapa.nucleo.plano"]
+forbidden_modules = ["mapa.nucleo.registro"]
+
+[[tool.importlinter.contracts]]
+name = "MCP e web usam o registro só pela aplicação"
+type = "forbidden"
+source_modules = ["mapa.mcp", "mapa.web"]
+forbidden_modules = ["mapa.nucleo.registro.dominio", "mapa.nucleo.registro.infraestrutura"]
+allow_indirect_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests/unitario", "tests/integracao", "tests/e2e"]
 pythonpath = ["."]
