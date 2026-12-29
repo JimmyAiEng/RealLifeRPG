@@ -73,6 +73,12 @@ def usar_outro_node_se_o_do_playwright_nao_abrir() -> None:
 usar_outro_node_se_o_do_playwright_nao_abrir()
 
 
+@pytest.fixture(scope="session")
+def browser_context_args(browser_context_args: dict[str, Any]) -> dict[str, Any]:
+    """Sem animação, a posição dos itens já é a final logo depois de cada ação."""
+    return browser_context_args | {"reduced_motion": "reduce"}
+
+
 @pytest.fixture
 def pasta(tmp_path: Path) -> Path:
     """A pasta de dados do teste, ainda vazia."""

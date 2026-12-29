@@ -1,4 +1,4 @@
-import { emData, periodo } from "./arvore.js";
+import { emData, emNumero, periodo } from "./arvore.js";
 
 function elemento(tipo, filhos = [], atributos = {}) {
   const criado = document.createElement(tipo);
@@ -29,15 +29,25 @@ const comInicialMaiuscula = (texto) => texto.charAt(0).toUpperCase() + texto.sli
 
 const todasAsFaltas = (no) => [...no.dado.falta, ...no.abaixo.flatMap(todasAsFaltas)];
 
-function grupoDoAndamento(rotulo, { conquistado, peso }) {
-  return elemento("p", [`${rotulo} `, elemento("strong", `${conquistado} de ${peso}`)]);
-}
+const fato = (rotulo, valor, complemento = "") =>
+  elemento("p", [`${rotulo} `, elemento("strong", valor), complemento]);
+
+const fatos = (itens) => elemento("div", itens, { class: "fatos" });
+
+const barra = (progresso) =>
+  elemento("progress", [], { max: 100, value: emNumero(progresso), "aria-label": "Progresso" });
+
+const grupoDoAndamento = (rotulo, { conquistado, peso }) => fato(rotulo, `${conquistado} de ${peso}`);
 
 function atrasos(andamento, escolher) {
   if (!andamento.atrasos.length) return elemento("p", "Nenhum atraso.");
   return lista(
     andamento.atrasos.map((atraso) =>
-      botao(`${atraso.nome} até ${emData(atraso.fim)} ${atraso.progresso}`, `metrica-${atraso.metrica}`, escolher),
+      botao(
+        [elemento("strong", atraso.nome), ` até ${emData(atraso.fim)} ${atraso.progresso}`],
+        `metrica-${atraso.metrica}`,
+        escolher,
+      ),
     ),
     "atrasos",
   );
@@ -55,13 +65,15 @@ export function mostrarResumo(painel, plano, escolher) {
   const { andamento } = plano;
   const corpo = andamento
     ? [
-        grupoDoAndamento("Já encerrado", andamento.encerradas),
-        grupoDoAndamento("Em andamento", andamento.em_andamento),
+        fatos([
+          grupoDoAndamento("Já encerrado", andamento.encerradas),
+          grupoDoAndamento("Em andamento", andamento.em_andamento),
+        ]),
         elemento("h3", "Atrasos"),
         atrasos(andamento, escolher),
       ]
     : semAndamento(plano);
-  substituir(painel, [elemento("h2", `Plano de ${plano.ano}`), elemento("p", plano.estado), ...corpo]);
+  substituir(painel, [elemento("h2", `Plano de ${plano.ano}`), elemento("p", plano.estado, { class: "discreto" }), ...corpo]);
 }
 
 function caminho(no, escolher) {
@@ -71,25 +83,34 @@ function caminho(no, escolher) {
   return elemento("nav", partes.slice(1), { "aria-label": "Caminho" });
 }
 
-function dadosDaMetrica({ dado, acima }) {
+function fatosDaMetrica({ dado, acima }) {
   const { unidade } = acima.dado;
-  const linhas = [];
-  if (dado.situacao) linhas.push(comInicialMaiuscula(dado.situacao));
-  linhas.push(`Alvo ${comUnidade(dado.alvo, unidade)}`);
-  if (dado.progresso) {
-    const atual = dado.atual === null ? "sem registro" : comUnidade(dado.atual, unidade);
-    linhas.push(`Atual ${atual}`, `Progresso ${dado.progresso}`);
-  }
-  return linhas;
+  const alvo = fato("Alvo", comUnidade(dado.alvo, unidade));
+  if (!dado.progresso) return [alvo];
+  const atual = dado.atual === null ? "sem registro" : comUnidade(dado.atual, unidade);
+  return [alvo, fato("Atual", atual), fato("Progresso", dado.progresso)];
 }
 
-function descricaoDoItem(no) {
+function fatosDoItem(no) {
   const { dado, nivel } = no;
-  if (nivel === 4) return dadosDaMetrica(no);
-  if (nivel !== 3) return [dado.descricao];
+  const itens = nivel === 4 ? fatosDaMetrica(no) : [];
+  if (dado.peso) itens.push(fato("Vale", dado.peso, " do ano"));
+  if (dado.conquistado) itens.push(fato("Conquistado", dado.conquistado));
+  return itens;
+}
+
+function situacaoDaMetrica(situacao) {
+  const classe = situacao === "atrasada" ? "situacao atrasada" : "situacao";
+  return elemento("p", comInicialMaiuscula(situacao), { class: classe });
+}
+
+function descricaoDoItem({ dado, nivel }) {
+  if (nivel === 4) return dado.situacao ? [situacaoDaMetrica(dado.situacao)] : [];
+  const descricao = elemento("p", dado.descricao);
+  if (nivel !== 3) return [descricao];
   const tipo =
     dado.tipo === "medida" ? `Medida em ${dado.unidade}, ${dado.direcao} é melhor` : "Contagem";
-  return [dado.descricao, tipo];
+  return [descricao, elemento("p", tipo, { class: "discreto" })];
 }
 
 function metricasDoIndicador(no, escolher) {
@@ -107,9 +128,9 @@ function registrosDoIndicador(registros, unidade) {
   const corpo = registros.length
     ? lista(
         registros.map(({ data, valor, texto }) => [
-          elemento("span", emData(data)),
+          elemento("span", emData(data), { class: "discreto" }),
           " ",
-          elemento("span", comUnidade(valor, unidade)),
+          elemento("span", comUnidade(valor, unidade), { class: "valor" }),
           " ",
           elemento("span", texto, { class: "texto" }),
         ]),
@@ -121,15 +142,15 @@ function registrosDoIndicador(registros, unidade) {
 
 export function mostrarItem(painel, no, registros, escolher) {
   const { dado, nivel } = no;
-  const linhas = descricaoDoItem(no);
-  if (dado.peso) linhas.push(`Vale ${dado.peso} do ano`);
-  if (dado.conquistado) linhas.push(`Conquistado ${dado.conquistado}`);
+  const numeros = fatosDoItem(no);
   const faltas = todasAsFaltas(no);
   const partes = [
     caminho(no, escolher),
     elemento("h2", nivel === 4 ? periodo(dado) : dado.nome),
-    ...linhas.map((linha) => elemento("p", linha)),
+    ...descricaoDoItem(no),
   ];
+  if (dado.progresso) partes.push(barra(dado.progresso));
+  if (numeros.length) partes.push(fatos(numeros));
   if (faltas.length) partes.push(elemento("h3", "O que falta"), lista(faltas));
   if (nivel === 3) partes.push(...metricasDoIndicador(no, escolher));
   if (registros) partes.push(...registrosDoIndicador(registros, dado.unidade));

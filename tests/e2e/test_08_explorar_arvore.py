@@ -6,6 +6,7 @@ import signal
 import subprocess
 from calendar import monthrange
 from collections.abc import Iterator
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -36,8 +37,17 @@ FEATURE = "08-explorar-arvore.feature"
 NOMES_VISIVEIS = """
     () => [...document.querySelectorAll(".nomes text")]
         .filter((nome) => getComputedStyle(nome).visibility !== "hidden")
-        .map((nome) => nome.getBoundingClientRect().toJSON())
+        .map((nome) => {
+            const { x, y, width, height } = nome.getBBox();
+            const cantos = [[x, y], [x + width, y], [x + width, y + height], [x, y + height]];
+            return cantos.map(([a, b]) => {
+                const canto = new DOMPoint(a, b).matrixTransform(nome.getScreenCTM());
+                return [canto.x, canto.y];
+            });
+        })
 """
+
+Cantos = list[tuple[float, float]]
 
 TECLAS = {"Direita": "ArrowRight", "Esquerda": "ArrowLeft", "Cima": "ArrowUp", "Baixo": "ArrowDown"}
 BIMESTRES = (
@@ -83,6 +93,10 @@ scenarios(FEATURE)
 
 def nos_do_nivel(page: Page, nivel: str) -> Locator:
     return page.locator(f'[data-item^="{nivel}-"]')
+
+
+def titulo_do_plano(page: Page) -> Locator:
+    return page.locator("#titulo-do-plano")
 
 
 def textos_citados(trecho: str) -> list[str]:
@@ -228,9 +242,62 @@ def abre_numa_janela(page: Page, request: pytest.FixtureRequest, largura: int) -
     return largura
 
 
-@when(parsers.parse('clica no indicador "{nome}"'))
-def clica_no_indicador(page: Page, nome: str) -> None:
+@when(parsers.re(r'(?:a pessoa )?clica no indicador "(?P<nome>[^"]*)"'), target_fixture="antes")
+def clica_no_indicador(page: Page, nome: str) -> list[dict[str, float]]:
+    antes = caixas_dos_itens(page)
     indicador_de_nome(page, nome).click()
+    return antes
+
+
+@when("clica no ano")
+def clica_no_ano(page: Page) -> None:
+    page.locator('[data-item^="plano-"]').click()
+
+
+@when('fecha o painel pelo botão "Fechar"')
+def fecha_pelo_botao(page: Page) -> None:
+    painel(page).get_by_role("button", name="Fechar", exact=True).click()
+
+
+@when("fecha o painel clicando no fundo da tela")
+def fecha_pelo_fundo(page: Page) -> None:
+    page.mouse.click(10, 10)
+
+
+@then("a árvore ocupa a janela toda")
+def arvore_na_janela_toda(page: Page) -> None:
+    janela = page.viewport_size
+    assert janela is not None
+    assert arvore(page).bounding_box() == {"x": 0, "y": 0, **janela}
+
+
+@then("o painel não aparece")
+def painel_nao_aparece(page: Page) -> None:
+    expect(page.locator("#painel")).to_be_hidden()
+
+
+@then(parsers.parse('"{nome}" e as métricas dele ficam maiores e visíveis fora do painel'))
+def ramo_aproximado(page: Page, nome: str, antes: list[dict[str, float]]) -> None:
+    indicador = indicador_de_nome(page, nome)
+    chave = indicador.get_attribute("data-item")
+    metricas = page.locator(f'[data-acima="{chave}"]')
+    chaves = [chave, *(ligacao.get_attribute("data-liga") for ligacao in metricas.all())]
+    assert len(chaves) == 3
+    itens_maiores(page, antes)
+    lateral = painel(page).bounding_box()
+    assert lateral is not None
+    for item in chaves:
+        caixa = page.locator(f'[data-item="{item}"] .corpo').bounding_box()
+        assert caixa is not None
+        assert caixa["x"] >= 0
+        assert caixa["y"] >= 0
+        assert caixa["x"] + caixa["width"] <= lateral["x"] or caixa["y"] + caixa["height"] <= lateral["y"]
+
+
+@then("a árvore volta a aparecer inteira, sem item escolhido")
+def arvore_inteira_sem_escolha(page: Page) -> None:
+    itens_cabem(page)
+    expect(page.locator('[aria-selected="true"]')).to_have_count(0)
 
 
 @when(parsers.re(r"clica no item (?P<item>\S+ \d+)"))
@@ -272,9 +339,9 @@ def cada_item_ligado(page: Page) -> None:
     expect(ligacoes).to_have_count(30)
     for ligacao in ligacoes.all():
         atributos = ligacao.evaluate(
-            "linha => [linha.dataset.liga, linha.dataset.acima,"
-            " linha.x1.baseVal.value, linha.y1.baseVal.value,"
-            " linha.x2.baseVal.value, linha.y2.baseVal.value]"
+            "linha => { const inicio = linha.getPointAtLength(0);"
+            " const fim = linha.getPointAtLength(linha.getTotalLength());"
+            " return [linha.dataset.liga, linha.dataset.acima, inicio.x, inicio.y, fim.x, fim.y]; }"
         )
         item, acima, x1, y1, x2, y2 = atributos
         assert math.dist((x1, y1), centro(page.locator(f'[data-item="{acima}"]'))) < 0.01
@@ -403,7 +470,7 @@ def arvore_mostra_metricas(page: Page, quantas: int) -> None:
 
 @then(parsers.parse("a tela mostra o plano de {ano:d}"))
 def tela_mostra_o_plano(page: Page, ano: int) -> None:
-    expect(painel(page).get_by_role("heading", level=2)).to_have_text(f"Plano de {ano}")
+    expect(titulo_do_plano(page)).to_have_text(f"Plano de {ano}")
 
 
 @then(parsers.parse('o seletor oferece "{primeira}" e "{segunda}"'))
@@ -433,29 +500,36 @@ def sem_rolagem_lateral(page: Page, largura: int) -> None:
     assert page.evaluate("document.documentElement.scrollWidth") <= largura
 
 
-@then(parsers.re(r"o painel fica (?P<lugar>abaixo|ao lado) da árvore"))
-def lugar_do_painel(page: Page, lugar: str) -> None:
-    arvore, ao_lado = page.get_by_role("tree").bounding_box(), painel(page).bounding_box()
-    assert arvore is not None
-    assert ao_lado is not None
-    if lugar == "abaixo":
-        assert ao_lado["y"] >= arvore["y"] + arvore["height"]
-    else:
-        assert ao_lado["x"] >= arvore["x"] + arvore["width"]
+@then(parsers.re(r"o painel fica (?P<lugar>embaixo|à direita)$"))
+def lugar_do_painel(page: Page, lugar: str, largura: int) -> None:
+    caixa, janela = painel(page).bounding_box(), page.viewport_size
+    assert caixa is not None
+    assert janela is not None
+    assert caixa["x"] + caixa["width"] == largura
+    assert caixa["y"] + caixa["height"] == janela["height"]
+    assert (caixa["x"] == 0) == (lugar == "embaixo")
+    assert (caixa["y"] == 0) == (lugar == "à direita")
+
+
+def separados(um: Cantos, outro: Cantos) -> bool:
+    """Dois retângulos inclinados não se tocam se algum lado de um deles serve de fronteira."""
+    for retangulo in (um, outro):
+        for (x1, y1), (x2, y2) in pairwise(retangulo[:3]):
+            projecao_de_um, projecao_do_outro = (
+                [x * (x2 - x1) + y * (y2 - y1) for x, y in cantos] for cantos in (um, outro)
+            )
+            if max(projecao_de_um) <= min(projecao_do_outro) or max(projecao_do_outro) <= min(projecao_de_um):
+                return True
+    return False
 
 
 @then("nenhum nome visível se sobrepõe a outro")
 def nomes_sem_sobreposicao(page: Page) -> None:
-    caixas = page.evaluate(NOMES_VISIVEIS)
-    assert caixas
-    for posicao, caixa in enumerate(caixas):
-        for outra in caixas[posicao + 1 :]:
-            assert (
-                caixa["right"] <= outra["left"]
-                or outra["right"] <= caixa["left"]
-                or caixa["bottom"] <= outra["top"]
-                or outra["bottom"] <= caixa["top"]
-            )
+    nomes = page.evaluate(NOMES_VISIVEIS)
+    assert nomes
+    for posicao, nome in enumerate(nomes):
+        for outro in nomes[posicao + 1 :]:
+            assert separados(nome, outro)
 
 
 def arvore(page: Page) -> Locator:
@@ -614,12 +688,6 @@ def painel_mostra_os_dados(page: Page, nome: str) -> None:
     mostra_os_textos(page, ["Medida em kg, menor é melhor"])
 
 
-@then("o painel mostra o resumo do ano")
-def painel_mostra_o_resumo_do_ano(page: Page) -> None:
-    expect(painel(page).get_by_role("heading", level=2)).to_have_text("Plano de 2027")
-    mostra_os_textos(page, ["Atrasos"])
-
-
 @when("a pessoa aproxima a árvore até um indicador", target_fixture="indicador_aproximado")
 def aproxima_ate_um_indicador(page: Page) -> str:
     indicador = page.locator('[data-item^="indicador-"]').first
@@ -670,9 +738,8 @@ def criar_plano_desigual(portal: BlockingPortal, ia: Client) -> None:
     criar(portal, ia, "concluir_plano", plano=plano)
 
 
-def titulo_do_painel_vira(page: Page, titulo: str) -> None:
-    cabecalho = painel(page).get_by_role("heading", level=2)
-    expect(cabecalho).to_have_text(titulo, timeout=PRAZO_DA_ATUALIZACAO)
+def titulo_do_plano_vira(page: Page, titulo: str) -> None:
+    expect(titulo_do_plano(page)).to_have_text(titulo, timeout=PRAZO_DA_ATUALIZACAO)
 
 
 def test_plano_desigual_separa_os_itens_e_mostra_todos_os_nomes(
@@ -704,10 +771,10 @@ def test_sem_escolha_no_seletor_a_tela_segue_o_plano_padrao(
         criar(portal, ia, "iniciar_plano", ano=2027)
     ambiente["MAPA_AGORA"] = "2028-01-05T12:00:00-03:00"
     abrir(page, request.getfixturevalue("endereco_da_interface"))
-    titulo_do_painel_vira(page, "Plano de 2027")
+    titulo_do_plano_vira(page, "Plano de 2027")
     with conectar_ia(hoje="2028-01-05") as ia:
         criar(portal, ia, "iniciar_plano", ano=2028)
-        titulo_do_painel_vira(page, "Plano de 2028")
+        titulo_do_plano_vira(page, "Plano de 2028")
 
 
 def test_plano_escolhido_fica_ate_ser_removido(
@@ -724,12 +791,44 @@ def test_plano_escolhido_fica_ate_ser_removido(
     ambiente["MAPA_AGORA"] = "2027-07-10T12:00:00-03:00"
     abrir(page, request.getfixturevalue("endereco_da_interface"))
     escolhe_o_plano(page, "2028, em montagem")
-    titulo_do_painel_vira(page, "Plano de 2028")
+    titulo_do_plano_vira(page, "Plano de 2028")
     criar(portal, ia, "definir_linha", plano=escolhido, nome="Estudos", descricao="d")
     expect(nos_do_nivel(page, "linha")).to_have_count(1, timeout=PRAZO_DA_ATUALIZACAO)
-    titulo_do_painel_vira(page, "Plano de 2028")
+    titulo_do_plano_vira(page, "Plano de 2028")
     chamar(portal, ia, "remover_item", tipo="plano", id=escolhido)
-    titulo_do_painel_vira(page, "Plano de 2027")
+    titulo_do_plano_vira(page, "Plano de 2027")
     criar(portal, ia, "iniciar_plano", ano=2028)
     expect(page.get_by_role("option")).to_have_count(2, timeout=PRAZO_DA_ATUALIZACAO)
-    titulo_do_painel_vira(page, "Plano de 2027")
+    titulo_do_plano_vira(page, "Plano de 2027")
+
+
+def test_clicar_num_item_leva_a_arvore_ate_ele_com_movimento(
+    page: Page, request: pytest.FixtureRequest, portal: BlockingPortal, ia: Client
+) -> None:
+    montar_historia(portal, ia)
+    page.emulate_media(reduced_motion="no-preference")
+    abrir(page, request.getfixturevalue("endereco_da_interface"))
+    corpo = no_da_arvore(page, "indicador 5").locator(".corpo")
+    antes = corpo.bounding_box()
+    assert antes is not None
+    no_da_arvore(page, "indicador 5").click()
+    page.wait_for_function(
+        "([corpo, largura]) => corpo.getBoundingClientRect().width > 1.5 * largura",
+        arg=[corpo.element_handle(), antes["width"]],
+    )
+    expect(corpo).to_be_in_viewport(ratio=1)
+
+
+def test_nomes_sao_posicionados_com_as_fontes_ja_carregadas(
+    page: Page, request: pytest.FixtureRequest, portal: BlockingPortal, ia: Client
+) -> None:
+    montar_historia(portal, ia)
+    page.add_init_script(
+        "new MutationObserver(() => {"
+        "  if (document.querySelector('.nomes')) window.fontesNoDesenho ??="
+        "    [...document.fonts].map((fonte) => fonte.status);"
+        "}).observe(document, { childList: true, subtree: true })"
+    )
+    abrir(page, request.getfixturevalue("endereco_da_interface"))
+    assert page.evaluate("window.fontesNoDesenho") == ["loaded"] * 3
+    nomes_sem_sobreposicao(page)
