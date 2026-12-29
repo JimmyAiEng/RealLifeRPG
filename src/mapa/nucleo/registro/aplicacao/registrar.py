@@ -68,11 +68,12 @@ def _exigir_metrica_na_data(indicador: Indicador, data: date) -> None:
         )
 
 
-def _antes_e_depois(
-    indicador: Indicador, metrica: Metrica, antes: list[Registro], novo: Registro
+def antes_e_depois(
+    indicador: Indicador, metrica: Metrica, antes: list[Registro], depois: list[Registro]
 ) -> dict[str, Any]:
+    """O valor atual da métrica com os registros de antes e de depois de uma mudança."""
     anterior = calcular(antes, metrica, indicador.tipo, indicador.direcao)
-    posterior = calcular([*antes, novo], metrica, indicador.tipo, indicador.direcao)
+    posterior = calcular(depois, metrica, indicador.tipo, indicador.direcao)
     return {
         "id": metrica.id,
         "antes": anterior.atual,
@@ -107,7 +108,7 @@ def registrar_valor(indicador: object, data: object, valor: object, texto: objec
         return {
             "id": novo.id,
             "metricas": [
-                _antes_e_depois(lido, metrica, antes, novo)
+                antes_e_depois(lido, metrica, antes, [*antes, novo])
                 for metrica in lido.metricas
                 if metrica.inicio <= envio.data <= metrica.fim
             ],

@@ -12,6 +12,7 @@ from mapa.mcp import (
     ferramentas_de_registro,
 )
 from mapa.mcp.roteiros import (
+    CORRECAO_DE_REGISTRO,
     RESUMO_DA_PROVA,
     RESUMO_DA_REVISAO,
     RESUMO_DO_ANDAMENTO,
@@ -37,7 +38,14 @@ def servir() -> None:
         "RealLifeRPG",
         version=version("reallife-rpg"),
         instructions=" ".join(
-            (INSTRUCOES, RESUMO_DA_REVISAO, RESUMO_DA_PROVA, SIM_ANTES_DE_MUDAR, RESUMO_DO_ANDAMENTO)
+            (
+                INSTRUCOES,
+                CORRECAO_DE_REGISTRO,
+                RESUMO_DA_REVISAO,
+                RESUMO_DA_PROVA,
+                SIM_ANTES_DE_MUDAR,
+                RESUMO_DO_ANDAMENTO,
+            )
         ),
     )
     ferramentas_de_montagem.registrar_ferramentas(servidor)

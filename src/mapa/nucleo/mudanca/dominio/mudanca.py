@@ -6,9 +6,8 @@ from datetime import date
 
 from mapa.nucleo.erros import ErroDoMapa
 from mapa.nucleo.plano.dominio.plano import Indicador, Linha, Metrica, Objetivo, Plano
-from mapa.nucleo.plano.dominio.validacao import milhar
+from mapa.nucleo.plano.dominio.validacao import LIMITE_DO_MOTIVO, milhar
 
-LIMITE_DO_MOTIVO = 1000
 CAMPOS_NO_HISTORICO = {
     "linha": ("nome", "descricao"),
     "objetivo": ("nome", "descricao"),
