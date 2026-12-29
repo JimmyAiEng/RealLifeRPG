@@ -40,10 +40,36 @@ Funcionalidade: Explorar o plano como árvore no navegador
       Então o item tem contorno tracejado
       E o painel mostra "O indicador 9, Palestras, não tem métrica. Defina uma métrica ou remova o indicador."
 
-  Regra: Sem nenhum item escolhido, o painel mostra o resumo do ano
+  Regra: A árvore ocupa a janela toda, e o painel só aparece ao clicar num item
+
+    Cenário: Abrir a árvore
+      Quando a pessoa abre a árvore
+      Então a árvore ocupa a janela toda
+      E o painel não aparece
+
+    Cenário: Clicar num item aproxima a árvore dele
+      Quando a pessoa abre a árvore
+      E clica no indicador "Peso"
+      Então o painel mostra os dados de "Peso"
+      E "Peso" e as métricas dele ficam maiores e visíveis fora do painel
+
+    Esquema do Cenário: Fechar o painel
+      Quando a pessoa abre a árvore
+      E clica no indicador "Peso"
+      E fecha o painel <como>
+      Então o painel não aparece
+      E a árvore volta a aparecer inteira, sem item escolhido
+
+      Exemplos:
+        | como                      |
+        | pelo botão "Fechar"       |
+        | clicando no fundo da tela |
+
+  Regra: Ao clicar no ano, o painel mostra o resumo
 
     Cenário: Resumo com atrasos
       Quando a pessoa abre a árvore
+      E clica no ano
       Então o painel mostra "Plano de 2027", "valendo", "33,12% de 50%" em já encerrado e "0% de 50%" em andamento
       E o painel mostra estes atrasos, em ordem:
         | nome          | prazo      | progresso |
@@ -54,16 +80,19 @@ Funcionalidade: Explorar o plano como árvore no navegador
 
     Cenário: Os números são os mesmos da IA
       Quando a pessoa abre a árvore
+      E clica no ano
       E a IA envia ver_andamento()
       Então o resumo da tela e a resposta da IA mostram os mesmos números e os mesmos atrasos
 
     Cenário: Nenhum atraso
       Dado a data "2027-06-30"
       Quando a pessoa abre a árvore
+      E clica no ano
       Então o painel mostra "Nenhum atraso."
 
     Cenário: Seguir um atraso
       Quando a pessoa abre a árvore
+      E clica no ano
       E clica no atraso "Peso"
       Então a métrica 9 fica destacada na árvore e visível na tela
       E o painel mostra os dados da métrica 9
@@ -130,18 +159,21 @@ Funcionalidade: Explorar o plano como árvore no navegador
     Cenário: Plano em montagem
       Dado um banco só com o plano da história em montagem, sem pesos
       Quando a pessoa abre a árvore
+      E clica no ano
       Então o painel mostra "Plano de 2027", "em montagem" e "Definir os pesos das linhas."
       E a árvore mostra 16 métricas
 
     Cenário: Plano encerrado
       Dado a data "2028-01-05"
       Quando a pessoa abre a árvore
+      E clica no ano
       Então o painel mostra "Plano de 2027", "encerrado", "33,12% de 100%" em já encerrado e "0% de 0%" em andamento
 
     Cenário: Plano encerrado sem ser concluído
       Dado um banco só com o plano da história em montagem, com pesos 70 e 30
       E a data "2028-01-05"
       Quando a pessoa abre a árvore
+      E clica no ano
       Então o painel mostra "Plano de 2027", "encerrado" e "Este plano foi encerrado sem ser concluído e não tem andamento."
 
     Cenário: Escolher outro plano
@@ -212,7 +244,7 @@ Funcionalidade: Explorar o plano como árvore no navegador
       E aperta Enter
       Então o painel mostra os dados de "Peso"
       Quando a pessoa aperta Esc
-      Então o painel mostra o resumo do ano
+      Então o painel não aparece
 
     Cenário: Nome lido por leitor de tela
       Quando a pessoa abre a árvore
@@ -227,13 +259,16 @@ Funcionalidade: Explorar o plano como árvore no navegador
 
     Esquema do Cenário: Tamanhos de tela
       Quando a pessoa abre a árvore numa janela de <largura> px
-      Então a página não tem rolagem lateral
-      E o painel fica <lugar> da árvore
+      Então a árvore ocupa a janela toda
+      E a página não tem rolagem lateral
       E nenhum nome visível se sobrepõe a outro
+      Quando a pessoa clica no indicador "Peso"
+      Então o painel fica <lugar>
+      E "Peso" e as métricas dele ficam maiores e visíveis fora do painel
 
       Exemplos:
-        | largura | lugar   |
-        | 360     | abaixo  |
-        | 768     | abaixo  |
-        | 1280    | ao lado |
-        | 1920    | ao lado |
+        | largura | lugar     |
+        | 360     | embaixo   |
+        | 768     | embaixo   |
+        | 1280    | à direita |
+        | 1920    | à direita |

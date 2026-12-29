@@ -1,8 +1,35 @@
+@font-face {
+  font-family: "Grenze Gotisch";
+  src: url("fontes/grenze-gotisch.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Alegreya Sans";
+  src: url("fontes/alegreya-sans-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Alegreya Sans";
+  src: url("fontes/alegreya-sans-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
 :root {
   color-scheme: dark;
+  --abismo: #061519;
   --fundo: #0b2429;
+  --superficie: #12343a;
+  --borda: #2d555b;
   --texto: #f5ead2;
+  --suave: #b3c3bd;
+  --ouro: #f4cf5b;
   --atraso: #ff6a4d;
+  --titulos: "Grenze Gotisch", Georgia, serif;
 }
 
 * {
@@ -13,119 +40,337 @@
   display: none !important;
 }
 
+html,
+body {
+  height: 100%;
+}
+
 body {
   margin: 0;
-  background: var(--fundo);
+  overflow: hidden;
+  background: radial-gradient(circle at center, #17505a, var(--fundo) 55%, var(--abismo));
   color: var(--texto);
-  font: 17px/1.45 "Gill Sans", "Trebuchet MS", sans-serif;
+  font: 17px/1.45 "Alegreya Sans", "Gill Sans", "Trebuchet MS", sans-serif;
 }
 
-main {
-  padding: 16px;
-}
-
-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-}
-
-h1 {
-  margin: 0;
-  font-size: 32px;
-  line-height: 1.1;
-}
-
+h1,
 h2,
-h3 {
-  margin: 12px 0 4px;
-  line-height: 1.2;
-}
-
+h3,
 p {
-  margin: 4px 0;
+  margin: 0;
 }
 
 ul {
-  margin: 4px 0;
+  display: grid;
+  gap: 8px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-li {
-  margin: 4px 0;
-}
-
-select,
-button {
-  border: 1px solid var(--texto);
-  border-radius: 6px;
-  background: var(--fundo);
+button,
+select {
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  background: var(--superficie);
   color: inherit;
   font: inherit;
-}
-
-button {
-  padding: 2px 8px;
-  text-align: left;
   cursor: pointer;
 }
 
-#conteudo {
+button:hover,
+select:hover {
+  border-color: var(--suave);
+}
+
+:focus-visible {
+  outline: 3px solid var(--ouro);
+  outline-offset: 2px;
+}
+
+header {
+  position: fixed;
+  z-index: 1;
+  top: 20px;
+  left: 24px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  margin-top: 16px;
+  justify-items: start;
+  gap: 4px;
+  max-width: calc(100vw - 96px);
+  pointer-events: none;
 }
 
-@media (min-width: 900px) {
-  #conteudo {
-    grid-template-columns: minmax(0, 1fr) 340px;
-    align-items: start;
-  }
+header > * {
+  pointer-events: auto;
 }
 
-#sem-conexao {
-  color: var(--atraso);
+h1 {
+  color: var(--suave);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+#plano {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+#titulo-do-plano {
+  display: block;
+  font: 650 40px/1 var(--titulos);
+}
+
+#plano:hover #titulo-do-plano {
+  color: var(--ouro);
+}
+
+#estado-do-plano {
+  color: var(--ouro);
   font-weight: 700;
 }
 
+#seletor {
+  color: var(--suave);
+}
+
+#seletor select {
+  min-height: 40px;
+  margin-left: 4px;
+  padding: 0 8px;
+  color: var(--texto);
+}
+
+#sem-conexao {
+  max-width: 40ch;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--atraso);
+  color: var(--abismo);
+  font-weight: 700;
+}
+
+#sem-plano {
+  display: grid;
+  height: 100dvh;
+  padding: 24px;
+  place-content: center;
+  font: 600 32px/1.2 var(--titulos);
+  text-align: center;
+}
+
 .controles {
-  display: flex;
-  flex-wrap: wrap;
+  position: fixed;
+  bottom: 24px;
+  left: 24px;
+  display: grid;
   gap: 8px;
 }
 
-#arvore {
-  display: block;
-  width: 100%;
-  height: min(100vw, 82vh);
-  touch-action: none;
-  user-select: none;
-  cursor: grab;
+.controles button,
+#fechar {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  place-items: center;
+}
+
+.controles svg,
+#fechar svg {
+  width: 22px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
 }
 
 #painel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 400px;
+  padding: 28px 28px 40px;
+  overflow-y: auto;
+  border-top: 6px solid var(--cor, var(--ouro));
+  background: var(--abismo);
+  box-shadow: -16px 0 48px rgb(0 0 0 / 45%);
   overflow-wrap: anywhere;
+  animation: entrar-de-lado 0.3s ease-out;
 }
 
-.registros li span {
+@keyframes entrar-de-lado {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes entrar-de-baixo {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+#fechar {
+  float: right;
+  margin: -8px -8px 8px 12px;
+}
+
+#aviso:not(:empty) {
+  margin-bottom: 16px;
+  color: var(--ouro);
+  font-weight: 700;
+}
+
+#painel nav {
+  margin-bottom: 12px;
+  color: var(--suave);
+  font-size: 16px;
+}
+
+#painel nav button {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--borda);
+  text-underline-offset: 3px;
+}
+
+#painel nav button:hover {
+  color: var(--texto);
+  text-decoration-color: currentcolor;
+}
+
+h2 {
+  margin-bottom: 8px;
+  color: var(--cor, var(--texto));
+  font: 650 34px/1.05 var(--titulos);
+}
+
+h3 {
+  margin: 28px 0 10px;
+  font: 600 23px/1.1 var(--titulos);
+}
+
+.discreto {
+  color: var(--suave);
+}
+
+.situacao {
   display: inline-block;
-  margin-right: 4px;
+  margin-top: 4px;
+  padding: 2px 12px;
+  border-radius: 99px;
+  background: var(--superficie);
+  font-weight: 700;
+}
+
+.situacao.atrasada {
+  background: var(--atraso);
+  color: var(--abismo);
+}
+
+.fatos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.fatos p {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--fundo);
+  color: var(--suave);
+  font-size: 16px;
+}
+
+.fatos p:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.fatos strong {
+  display: block;
+  color: var(--texto);
+  font-size: 21px;
+  line-height: 1.2;
+}
+
+progress {
+  display: block;
+  width: 100%;
+  height: 10px;
+  margin-top: 16px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 99px;
+  background: var(--superficie);
+  appearance: none;
+}
+
+progress::-webkit-progress-bar {
+  background: var(--superficie);
+}
+
+progress::-webkit-progress-value {
+  border-radius: 99px;
+  background: var(--cor, var(--ouro));
+}
+
+progress::-moz-progress-bar {
+  border-radius: 99px;
+  background: var(--cor, var(--ouro));
+}
+
+#detalhes li button {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-color: transparent;
+  background: var(--fundo);
+  text-align: left;
+}
+
+#detalhes li button:hover {
+  border-color: var(--cor, var(--ouro));
+}
+
+.atrasos strong {
+  color: var(--atraso);
+}
+
+.registros li {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--fundo);
+}
+
+.registros .valor {
+  margin-left: 8px;
+  color: var(--cor);
+  font-weight: 700;
+}
+
+.registros .texto {
+  display: block;
 }
 
 .cor-0 {
-  --cor: #ff9a5f;
+  --cor: #7cc8ff;
 }
 
 .cor-1 {
-  --cor: #7bd88f;
+  --cor: #ff9a5f;
 }
 
 .cor-2 {
-  --cor: #7cc8ff;
+  --cor: #7bd88f;
 }
 
 .cor-3 {
@@ -148,49 +393,94 @@ button {
   --cor: #e0b38c;
 }
 
+#arvore {
+  position: fixed;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+#arvore:active {
+  cursor: grabbing;
+}
+
 #arvore [data-item],
 #arvore [data-alvo] {
   cursor: pointer;
 }
 
-#arvore line {
+#arvore .setor {
+  fill: var(--cor);
+  fill-opacity: 0.07;
+}
+
+#arvore .anel {
+  fill: none;
+  stroke: var(--borda);
+  stroke-dasharray: 2 7;
+  stroke-linecap: round;
+}
+
+#arvore .ligacao {
+  fill: none;
   stroke: var(--cor);
-  stroke-opacity: 0.55;
-  stroke-width: 2;
+  stroke-opacity: 0.6;
+  stroke-width: 1.6;
 }
 
 #arvore .corpo {
   fill: var(--fundo);
-  stroke: var(--cor, var(--texto));
-  stroke-width: 3;
+  stroke: var(--cor, var(--ouro));
+  stroke-width: 2.5;
+  transition: fill 0.15s;
+}
+
+#arvore .nivel-plano .corpo {
+  fill: #1c5058;
+}
+
+#arvore .nivel-linha .corpo,
+#arvore .nivel-indicador .corpo {
+  fill: var(--cor);
+}
+
+#arvore [data-item]:hover .corpo {
+  stroke: var(--texto);
 }
 
 #arvore .nivel-metrica .corpo {
-  stroke-opacity: 0.45;
+  stroke-opacity: 0.5;
+  stroke-width: 2;
 }
 
 #arvore .sem-metrica .corpo {
-  stroke-dasharray: 5 4;
+  fill: var(--fundo);
+  stroke-dasharray: 4 3;
 }
 
 #arvore .arco {
   fill: none;
   stroke: var(--cor);
-  stroke-width: 5;
+  stroke-width: 4;
+}
+
+#arvore .alcancada .corpo {
+  fill: var(--cor);
 }
 
 #arvore .atrasada .corpo,
 #arvore .atrasada .arco {
   stroke: var(--atraso);
+  stroke-opacity: 1;
 }
 
 #arvore .marca circle {
   fill: var(--atraso);
-}
-
-#arvore .marca text {
-  fill: var(--fundo);
-  font-weight: 700;
 }
 
 #arvore .destaque {
@@ -211,23 +501,127 @@ button {
 }
 
 #arvore [data-item]:focus-visible .destaque {
-  stroke: #fff;
+  stroke: var(--ouro);
   stroke-dasharray: 6 4;
+}
+
+#arvore .ligacao,
+#arvore .nomes text {
+  transition: opacity 0.25s;
+}
+
+#arvore.com-escolha .ligacao.distante,
+#arvore.com-escolha .nomes .distante,
+#arvore.com-escolha .distante :not(.corpo, .destaque) {
+  opacity: 0.25;
+}
+
+#arvore.com-escolha .distante .corpo {
+  stroke: color-mix(in srgb, var(--cor) 25%, var(--fundo));
+}
+
+#arvore.com-escolha .nivel-linha.distante .corpo,
+#arvore.com-escolha .nivel-indicador.distante:not(.sem-metrica) .corpo,
+#arvore.com-escolha .alcancada.distante .corpo {
+  fill: color-mix(in srgb, var(--cor) 25%, var(--fundo));
 }
 
 #arvore text {
   fill: var(--texto);
-  text-anchor: middle;
   dominant-baseline: central;
+  text-anchor: middle;
+  text-rendering: geometricprecision;
 }
 
 #arvore .numero,
 #arvore .marca text {
-  font-size: 11px;
+  font-weight: 700;
+}
+
+#arvore .nivel-plano .numero {
+  fill: var(--ouro);
+  font: 650 36px var(--titulos);
+}
+
+#arvore .nivel-linha .numero {
+  fill: var(--abismo);
+  font-size: 15px;
+}
+
+#arvore .nivel-metrica .numero {
+  display: none;
+  font-size: 8.5px;
+}
+
+#arvore.de-perto .nivel-metrica .numero {
+  display: inline;
+}
+
+#arvore .alcancada .numero,
+#arvore .marca text {
+  fill: var(--abismo);
+}
+
+#arvore .marca text {
+  font-size: 9px;
 }
 
 #arvore .nomes text {
   paint-order: stroke;
   stroke: var(--fundo);
+  stroke-linejoin: round;
   stroke-width: 0.25em;
+}
+
+#arvore .nomes .nome-de-linha {
+  fill: var(--cor);
+  font: 650 1.75em var(--titulos);
+}
+
+#arvore .nomes .nome-de-objetivo {
+  font-weight: 700;
+}
+
+#arvore .nomes .a-direita.em-leque {
+  text-anchor: start;
+}
+
+#arvore .nomes .a-esquerda.em-leque {
+  text-anchor: end;
+}
+
+@media (max-width: 899px) {
+  header {
+    top: 16px;
+    left: 16px;
+  }
+
+  #titulo-do-plano {
+    font-size: 32px;
+  }
+
+  .controles {
+    top: 16px;
+    right: 16px;
+    bottom: auto;
+    left: auto;
+  }
+
+  #painel {
+    top: auto;
+    left: 0;
+    width: auto;
+    height: 52dvh;
+    padding: 20px 20px 32px;
+    box-shadow: 0 -16px 48px rgb(0 0 0 / 45%);
+    animation-name: entrar-de-baixo;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  #arvore * {
+    animation: none !important;
+    transition: none !important;
+  }
 }

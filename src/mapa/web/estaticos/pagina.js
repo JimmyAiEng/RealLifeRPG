@@ -1,10 +1,12 @@
-import { ajustarNomes, desenhar, destacar, itensDoPlano, periodo } from "./arvore.js";
+import { destacar, itensDoPlano, periodo } from "./arvore.js";
 import { navegar } from "./navegacao.js";
 import { mostrarItem, mostrarResumo } from "./painel.js";
 
 const INTERVALO_DA_ATUALIZACAO = 1000;
 
 const svg = document.getElementById("arvore");
+const painel = document.getElementById("painel");
+const botaoDoPlano = document.getElementById("plano");
 const detalhes = document.getElementById("detalhes");
 const aviso = document.getElementById("aviso");
 const conteudo = document.getElementById("conteudo");
@@ -21,10 +23,10 @@ let dadosMostrados = null;
 let ultimoPedidoDaArvore = 0;
 let registrosLidos = {};
 
-const navegacao = navegar(svg, {
+const navegacao = navegar(svg, painel, {
   noDe: (chave) => itens.get(chave),
   abrir: escolher,
-  voltar: () => escolher(chaveDoPlano),
+  voltar: fechar,
 });
 
 async function lerCorpo(resposta) {
@@ -38,34 +40,48 @@ const pedir = async (caminho) => lerCorpo(await fetch(caminho));
 async function mostrar() {
   const chave = chaveEscolhida;
   const no = itens.get(chave);
-  destacar(svg, chave);
+  destacar(svg, no);
+  painel.hidden = !no;
+  if (!no) return;
+  painel.className = no.cor === null ? "" : `cor-${no.cor}`;
   if (no.nivel === 0) {
-    mostrarResumo(detalhes, no.dado, seguir);
+    mostrarResumo(detalhes, no.dado, escolher);
     return;
   }
   const anteriores = registrosLidos.chave === chave ? registrosLidos.registros : null;
-  mostrarItem(detalhes, no, anteriores, seguir);
+  mostrarItem(detalhes, no, anteriores, escolher);
   if (no.nivel !== 3) return;
   const { registros } = await pedir(`/api/indicadores/${no.dado.id}/registros`);
   registrosLidos = { chave, registros };
-  if (chaveEscolhida === chave) mostrarItem(detalhes, itens.get(chave), registros, seguir);
+  if (chaveEscolhida === chave) mostrarItem(detalhes, itens.get(chave), registros, escolher);
 }
 
 function escolher(chave) {
   aviso.textContent = "";
   chaveEscolhida = chave;
+  painel.scrollTop = 0;
   mostrar().catch(console.error);
+  navegacao.enquadrar(chave);
 }
 
-function seguir(chave) {
-  escolher(chave);
-  navegacao.revelar(chave);
+function fechar() {
+  if (!chaveEscolhida) return;
+  const tinhaFoco = painel.contains(document.activeElement);
+  const fechada = chaveEscolhida;
+  chaveEscolhida = null;
+  mostrar().catch(console.error);
+  navegacao.verTudo();
+  if (tinhaFoco) svg.querySelector(`[data-item="${fechada}"]`).focus({ preventScroll: true });
 }
 
 function mostrarSeletor(planos, plano) {
   seletor.replaceChildren(...planos.map(({ id, ano, estado }) => new Option(`${ano}, ${estado}`, id)));
   if (plano) seletor.value = plano.id;
   rotuloDoSeletor.hidden = planos.length < 2;
+  botaoDoPlano.hidden = !plano;
+  if (!plano) return;
+  document.getElementById("titulo-do-plano").textContent = `Plano de ${plano.ano}`;
+  document.getElementById("estado-do-plano").textContent = plano.estado;
 }
 
 const nomeDoItem = (no) =>
@@ -77,13 +93,16 @@ async function desenharPlano(plano) {
   const escolhidoAntes = itens.get(chaveEscolhida);
   itens = new Map(todos.map((no) => [no.chave, no]));
   chaveDoPlano = todos[0].chave;
-  if (!mesmoPlano || !itens.has(chaveEscolhida)) {
-    aviso.textContent = mesmoPlano ? `${nomeDoItem(escolhidoAntes)} saiu do plano.` : "";
-    chaveEscolhida = chaveDoPlano;
+  const saiuDoPlano = mesmoPlano && escolhidoAntes && !itens.has(chaveEscolhida);
+  if (!mesmoPlano) chaveEscolhida = null;
+  navegacao.redesenhar(todos);
+  if (saiuDoPlano) {
+    escolher(chaveDoPlano);
+    aviso.textContent = `${nomeDoItem(escolhidoAntes)} saiu do plano.`;
+    return;
   }
-  navegacao.redesenhar(desenhar, todos);
-  if (!mesmoPlano) navegacao.verTudo();
   await mostrar();
+  if (!mesmoPlano) navegacao.verTudo();
 }
 
 async function buscarArvore() {
@@ -122,11 +141,15 @@ async function acompanhar() {
 svg.addEventListener("click", (evento) => {
   const alvo = evento.target.closest("[data-item], [data-alvo]");
   if (alvo) escolher(alvo.dataset.item ?? alvo.dataset.alvo);
+  else fechar();
 });
+botaoDoPlano.addEventListener("click", () => escolher(chaveDoPlano));
+document.getElementById("fechar").addEventListener("click", fechar);
 seletor.addEventListener("change", () => {
   planoPedido = Number(seletor.value);
   dadosMostrados = null;
   atualizar().catch(console.error);
 });
-new ResizeObserver(() => ajustarNomes(svg)).observe(svg);
+new ResizeObserver(navegacao.aplicar).observe(svg);
+await Promise.allSettled([...document.fonts].map((fonte) => fonte.load()));
 await acompanhar();
