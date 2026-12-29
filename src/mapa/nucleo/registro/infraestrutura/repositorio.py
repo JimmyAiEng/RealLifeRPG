@@ -1,6 +1,7 @@
 """Todo o SQL do registro."""
 
 import sqlite3
+from collections import defaultdict
 from datetime import date, datetime
 from decimal import Decimal
 from typing import cast
@@ -39,6 +40,21 @@ def ultimos_registros(conexao: sqlite3.Connection) -> dict[int, date]:
         indicador: date.fromisoformat(data)
         for indicador, data in conexao.execute("SELECT indicador, MAX(data) FROM registro GROUP BY indicador")
     }
+
+
+def registros_do_plano(conexao: sqlite3.Connection, plano: int) -> dict[int, list[Registro]]:
+    """Os registros de cada indicador do plano, de qualquer data."""
+    consulta = (
+        "SELECT registro.indicador, registro.id, registro.data, registro.valor FROM registro "
+        "JOIN indicador ON indicador.id = registro.indicador "
+        "JOIN objetivo ON objetivo.id = indicador.objetivo "
+        "JOIN linha ON linha.id = objetivo.linha "
+        "WHERE linha.plano = ?"
+    )
+    registros: defaultdict[int, list[Registro]] = defaultdict(list)
+    for indicador, identificador, data, valor in conexao.execute(consulta, (plano,)):
+        registros[indicador].append(Registro(identificador, date.fromisoformat(data), Decimal(valor)))
+    return dict(registros)
 
 
 def registros_do_indicador(conexao: sqlite3.Connection, indicador: int) -> list[Registro]:

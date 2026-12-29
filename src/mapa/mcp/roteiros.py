@@ -25,6 +25,14 @@ SIM_ANTES_DE_MUDAR = (
     "Em motivo, use as palavras da pessoa."
 )
 
+RESUMO_DO_ANDAMENTO = (
+    "Quando a pessoa perguntar como está, chame ver_andamento. "
+    "Para um mês ou trimestre, informe inicio e fim. "
+    "Um atraso só se corrige com um registro na data em que o fato ocorreu, "
+    "dentro do período da métrica. "
+    "Mostre os números em tom neutro e deixe a pessoa escolher o próximo passo."
+)
+
 RESUMO_DA_REVISAO = (
     "Quando a pessoa pedir a revisão da semana, siga uma linha do plano por vez, "
     "pergunte o que ocorreu desde o ultimo_registro de cada indicador "

@@ -51,7 +51,8 @@ def indicador_inexistente(indicador: int) -> ErroDoMapa:
     return ErroDoMapa(f"O indicador {indicador} não existe.", VER_OS_IDS)
 
 
-def _data(informado: object, hoje: date) -> date:
+def data_informada(informado: object, hoje: date) -> date:
+    """A data escrita como AAAA-MM-DD. A recusa usa hoje como exemplo."""
     como_corrigir = f"Use AAAA-MM-DD, como {hoje.isoformat()}."
     if not isinstance(informado, str) or not FORMATO_DA_DATA.fullmatch(informado):
         raise ErroDoMapa(f"A data {informado} não está no formato esperado.", como_corrigir)
@@ -90,7 +91,7 @@ def _texto(informado: object) -> str:
 
 def conferir_formato(indicador: object, data: object, valor: object, texto: object, hoje: date) -> Envio:
     """O envio com todos os campos presentes, conferidos na ordem em que são pedidos."""
-    return Envio(_identificador(indicador), _data(data, hoje), _valor(valor), _texto(texto))
+    return Envio(_identificador(indicador), data_informada(data, hoje), _valor(valor), _texto(texto))
 
 
 def texto_do_valor(valor: Decimal) -> str:
