@@ -79,6 +79,7 @@ function desenharItem(no) {
     "aria-level": no.nivel + 1,
     "aria-label": anuncio(no),
     "aria-selected": false,
+    tabindex: -1,
     transform: `translate(${no.x} ${no.y})`,
   });
   grupo.append(
@@ -115,8 +116,7 @@ function desenharNome(no) {
 }
 
 export function desenhar(svg, itens) {
-  const lado = posicionar(itens[0]);
-  svg.setAttribute("viewBox", `${-lado} ${-lado} ${2 * lado} ${2 * lado}`);
+  const meioLado = posicionar(itens[0]);
   const ligacoes = itens.slice(1).map((no) =>
     elemento("line", {
       class: `cor-${no.cor}`,
@@ -131,12 +131,12 @@ export function desenhar(svg, itens) {
   const nomes = elemento("g", { class: "nomes", "aria-hidden": true });
   nomes.append(...itens.filter((no) => no.nivel > 0 && no.nivel < NIVEL_DA_METRICA).map(desenharNome));
   svg.replaceChildren(...ligacoes, ...itens.map(desenharItem), nomes);
-  ajustarNomes(svg);
+  return meioLado;
 }
 
 const tocam = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
-const contem = (area, caixa) =>
+export const contem = (area, caixa) =>
   caixa.left >= area.left &&
   caixa.right <= area.right &&
   caixa.top >= area.top &&
@@ -163,6 +163,5 @@ export function destacar(svg, chave) {
     const escolhido = item.dataset.item === chave;
     item.classList.toggle("escolhido", escolhido);
     item.setAttribute("aria-selected", escolhido);
-    if (escolhido) item.scrollIntoView({ block: "nearest" });
   }
 }

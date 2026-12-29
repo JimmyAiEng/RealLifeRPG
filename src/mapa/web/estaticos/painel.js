@@ -9,10 +9,16 @@ function elemento(tipo, filhos = [], atributos = {}) {
 
 const lista = (itens, classe) => elemento("ul", itens.map((item) => elemento("li", item)), { class: classe });
 
-function botao(texto, aoClicar) {
-  const criado = elemento("button", texto, { type: "button" });
-  criado.addEventListener("click", aoClicar);
+function botao(texto, destino, escolher) {
+  const criado = elemento("button", texto, { type: "button", "data-destino": destino });
+  criado.addEventListener("click", () => escolher(destino));
   return criado;
+}
+
+function substituir(painel, partes) {
+  const emFoco = painel.contains(document.activeElement) ? document.activeElement.dataset.destino : null;
+  painel.replaceChildren(...partes);
+  if (emFoco) painel.querySelector(`[data-destino="${emFoco}"]`)?.focus({ preventScroll: true });
 }
 
 const comVirgula = (valor) => valor.replace(".", ",");
@@ -31,9 +37,7 @@ function atrasos(andamento, escolher) {
   if (!andamento.atrasos.length) return elemento("p", "Nenhum atraso.");
   return lista(
     andamento.atrasos.map((atraso) =>
-      botao(`${atraso.nome} até ${emData(atraso.fim)} ${atraso.progresso}`, () =>
-        escolher(`metrica-${atraso.metrica}`),
-      ),
+      botao(`${atraso.nome} até ${emData(atraso.fim)} ${atraso.progresso}`, `metrica-${atraso.metrica}`, escolher),
     ),
     "atrasos",
   );
@@ -57,16 +61,13 @@ export function mostrarResumo(painel, plano, escolher) {
         atrasos(andamento, escolher),
       ]
     : semAndamento(plano);
-  painel.replaceChildren(elemento("h2", `Plano de ${plano.ano}`), elemento("p", plano.estado), ...corpo);
+  substituir(painel, [elemento("h2", `Plano de ${plano.ano}`), elemento("p", plano.estado), ...corpo]);
 }
 
 function caminho(no, escolher) {
   const acima = [];
   for (let atual = no.acima; atual.acima; atual = atual.acima) acima.unshift(atual);
-  const partes = acima.flatMap((item) => [
-    " › ",
-    botao(item.dado.nome, () => escolher(item.chave)),
-  ]);
+  const partes = acima.flatMap((item) => [" › ", botao(item.dado.nome, item.chave, escolher)]);
   return elemento("nav", partes.slice(1), { "aria-label": "Caminho" });
 }
 
@@ -96,7 +97,7 @@ function metricasDoIndicador(no, escolher) {
     elemento("h3", "Métricas"),
     lista(
       no.abaixo.map(({ chave, dado }) =>
-        botao([periodo(dado), dado.progresso, dado.situacao].filter(Boolean).join(" "), () => escolher(chave)),
+        botao([periodo(dado), dado.progresso, dado.situacao].filter(Boolean).join(" "), chave, escolher),
       ),
     ),
   ];
@@ -132,5 +133,5 @@ export function mostrarItem(painel, no, registros, escolher) {
   if (faltas.length) partes.push(elemento("h3", "O que falta"), lista(faltas));
   if (nivel === 3) partes.push(...metricasDoIndicador(no, escolher));
   if (registros) partes.push(...registrosDoIndicador(registros, dado.unidade));
-  painel.replaceChildren(...partes);
+  substituir(painel, partes);
 }

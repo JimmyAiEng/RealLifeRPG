@@ -87,10 +87,24 @@ button {
   }
 }
 
+#sem-conexao {
+  color: var(--atraso);
+  font-weight: 700;
+}
+
+.controles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 #arvore {
   display: block;
   width: 100%;
   height: min(100vw, 82vh);
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
 }
 
 #painel {
@@ -184,10 +198,21 @@ button {
   fill: none;
   stroke: var(--texto);
   stroke-width: 3;
+  vector-effect: non-scaling-stroke;
 }
 
-#arvore .escolhido .destaque {
+#arvore .escolhido .destaque,
+#arvore [data-item]:focus-visible .destaque {
   display: inline;
+}
+
+#arvore [data-item]:focus {
+  outline: none;
+}
+
+#arvore [data-item]:focus-visible .destaque {
+  stroke: #fff;
+  stroke-dasharray: 6 4;
 }
 
 #arvore text {

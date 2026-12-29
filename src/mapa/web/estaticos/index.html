@@ -15,9 +15,20 @@
 <label id="seletor" hidden>Plano <select></select></label>
 </header>
 <p id="sem-plano" hidden>Nenhum plano ainda. Peça à sua IA para montar o plano do ano.</p>
+<p id="sem-conexao" role="alert" hidden>Sem conexão com o RealLifeRPG. Os dados podem estar desatualizados. Rode mapa web de novo.</p>
 <div id="conteudo" hidden>
-<svg id="arvore" role="tree" aria-label="Árvore do plano"></svg>
-<aside id="painel"></aside>
+<div>
+<div class="controles">
+<button type="button" id="aproximar">Aproximar</button>
+<button type="button" id="afastar">Afastar</button>
+<button type="button" id="ver-tudo">Ver tudo</button>
+</div>
+<svg id="arvore" role="tree" aria-label="Árvore do plano" tabindex="-1"></svg>
+</div>
+<aside id="painel">
+<p id="aviso" role="status"></p>
+<div id="detalhes"></div>
+</aside>
 </div>
 </main>
 </body>

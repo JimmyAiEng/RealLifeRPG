@@ -2,6 +2,8 @@
 
 import math
 import re
+import signal
+import subprocess
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -9,9 +11,10 @@ import pytest
 from anyio.from_thread import BlockingPortal
 from mcp import Client
 from playwright.sync_api import Locator, Page, expect
-from pytest_bdd import given, parsers, scenario, then, when
+from pytest_bdd import given, parsers, scenarios, then, when
 
 from tests.e2e.conftest import (
+    LIMITE_EM_SEGUNDOS,
     Ambiente,
     ConectarIA,
     Resposta,
@@ -30,87 +33,23 @@ NOMES_VISIVEIS = """
         .map((nome) => nome.getBoundingClientRect().toJSON())
 """
 
+TECLAS = {"Direita": "ArrowRight", "Esquerda": "ArrowLeft", "Cima": "ArrowUp", "Baixo": "ArrowDown"}
+BIMESTRES = (
+    ("2027-01-01", "2027-02-28"),
+    ("2027-03-01", "2027-04-30"),
+    ("2027-05-01", "2027-06-30"),
+    ("2027-07-01", "2027-08-31"),
+    ("2027-09-01", "2027-10-31"),
+    ("2027-11-01", "2027-12-31"),
+)
+PRAZO_DA_ATUALIZACAO = 2000
+CAIXAS_DOS_ITENS = """
+    () => [...document.querySelectorAll("#arvore .corpo")]
+        .map((corpo) => corpo.getBoundingClientRect().toJSON())
+"""
+
 pytestmark = pytest.mark.usefixtures("data_do_teste")
-
-
-@scenario(FEATURE, "Os quatro anéis")
-def test_os_quatro_aneis() -> None: ...
-
-
-@scenario(FEATURE, "Progresso e atraso de cada métrica")
-def test_progresso_e_atraso_de_cada_metrica() -> None: ...
-
-
-@scenario(FEATURE, "Item sem métrica")
-def test_item_sem_metrica() -> None: ...
-
-
-@scenario(FEATURE, "Resumo com atrasos")
-def test_resumo_com_atrasos() -> None: ...
-
-
-@scenario(FEATURE, "Os números são os mesmos da IA")
-def test_os_numeros_sao_os_mesmos_da_ia() -> None: ...
-
-
-@scenario(FEATURE, "Nenhum atraso")
-def test_nenhum_atraso() -> None: ...
-
-
-@scenario(FEATURE, "Seguir um atraso")
-def test_seguir_um_atraso() -> None: ...
-
-
-@scenario(FEATURE, "Escolher um item")
-def test_escolher_um_item() -> None: ...
-
-
-@scenario(FEATURE, "Métrica que ainda não começou")
-def test_metrica_que_ainda_nao_comecou() -> None: ...
-
-
-@scenario(FEATURE, "Registros de um indicador")
-def test_registros_de_um_indicador() -> None: ...
-
-
-@scenario(FEATURE, "Indicador sem registros")
-def test_indicador_sem_registros() -> None: ...
-
-
-@scenario(FEATURE, "Voltar pelo caminho")
-def test_voltar_pelo_caminho() -> None: ...
-
-
-@scenario(FEATURE, "Texto com marcação")
-def test_texto_com_marcacao() -> None: ...
-
-
-@scenario(FEATURE, "Plano em montagem")
-def test_plano_em_montagem() -> None: ...
-
-
-@scenario(FEATURE, "Plano encerrado")
-def test_plano_encerrado() -> None: ...
-
-
-@scenario(FEATURE, "Plano encerrado sem ser concluído")
-def test_plano_encerrado_sem_ser_concluido() -> None: ...
-
-
-@scenario(FEATURE, "Escolher outro plano")
-def test_escolher_outro_plano() -> None: ...
-
-
-@scenario(FEATURE, "Um plano só")
-def test_um_plano_so() -> None: ...
-
-
-@scenario(FEATURE, "Nome lido por leitor de tela")
-def test_nome_lido_por_leitor_de_tela() -> None: ...
-
-
-@scenario(FEATURE, "Tamanhos de tela")
-def test_tamanhos_de_tela() -> None: ...
+scenarios(FEATURE)
 
 
 def no_da_arvore(page: Page, item: str) -> Locator:
@@ -150,6 +89,67 @@ def banco_novo(
     ambiente["MAPA_DADOS"] = str(pasta)
     with conectar_ia() as ia:
         montar_historia(portal, ia)
+        yield ia
+
+
+@given("um banco vazio", target_fixture="ia")
+def banco_vazio_com_ia(ambiente: Ambiente, tmp_path: Path, conectar_ia: ConectarIA) -> Iterator[Client]:
+    ambiente["MAPA_DADOS"] = str(tmp_path / "vazio")
+    with conectar_ia() as ia:
+        yield ia
+
+
+@given(
+    parsers.parse(
+        "um plano concluído com {linhas:d} linhas, {objetivos:d} objetivos por linha,"
+        " {indicadores:d} indicadores por objetivo e {metricas:d} métricas por indicador"
+    ),
+    target_fixture="ia",
+)
+def plano_com_muitos_itens(  # noqa: PLR0913, PLR0917
+    ambiente: Ambiente,
+    tmp_path: Path,
+    conectar_ia: ConectarIA,
+    portal: BlockingPortal,
+    linhas: int,
+    objetivos: int,
+    indicadores: int,
+    metricas: int,
+) -> Iterator[Client]:
+    ambiente["MAPA_DADOS"] = str(tmp_path / "muitos-itens")
+    with conectar_ia() as ia:
+        plano = criar(portal, ia, "iniciar_plano", ano=2027)
+        pesos = {}
+        for numero_da_linha in range(1, linhas + 1):
+            linha = criar(
+                portal, ia, "definir_linha", plano=plano, nome=f"Linha {numero_da_linha}", descricao="d"
+            )
+            pesos[linha] = 100 // linhas
+            for numero_do_objetivo in range(1, objetivos + 1):
+                nome = f"Objetivo {numero_da_linha}.{numero_do_objetivo}"
+                objetivo = criar(portal, ia, "definir_objetivo", linha=linha, nome=nome, descricao="d")
+                for numero_do_indicador in range(1, indicadores + 1):
+                    indicador = criar(
+                        portal,
+                        ia,
+                        "definir_indicador",
+                        objetivo=objetivo,
+                        nome=f"Indicador {numero_da_linha}.{numero_do_objetivo}.{numero_do_indicador}",
+                        descricao="d",
+                        tipo="contagem",
+                    )
+                    for inicio, fim in BIMESTRES[:metricas]:
+                        criar(
+                            portal,
+                            ia,
+                            "definir_metrica",
+                            indicador=indicador,
+                            inicio=inicio,
+                            fim=fim,
+                            valor=1,
+                        )
+        criar(portal, ia, "definir_pesos", plano=plano, pesos=pesos)
+        criar(portal, ia, "concluir_plano", plano=plano)
         yield ia
 
 
@@ -446,3 +446,189 @@ def nomes_sem_sobreposicao(page: Page) -> None:
                 or caixa["bottom"] <= outra["top"]
                 or outra["bottom"] <= caixa["top"]
             )
+
+
+def arvore(page: Page) -> Locator:
+    return page.get_by_role("tree")
+
+
+def caixas_dos_itens(page: Page) -> list[dict[str, float]]:
+    caixas: list[dict[str, float]] = page.evaluate(CAIXAS_DOS_ITENS)
+    return caixas
+
+
+def arrastar(page: Page) -> None:
+    area = arvore(page).bounding_box()
+    assert area is not None
+    page.mouse.move(area["x"] + 10, area["y"] + 10)
+    page.mouse.down()
+    page.mouse.move(area["x"] + 110, area["y"] + 70, steps=5)
+    page.mouse.up()
+
+
+def item_em_foco(page: Page) -> Locator:
+    return page.locator("[data-item]:focus")
+
+
+def chegar_a_arvore_com_tab(page: Page) -> None:
+    for _ in range(10):
+        page.keyboard.press("Tab")
+        if item_em_foco(page).count():
+            return
+    pytest.fail("o Tab não chegou à árvore")
+
+
+@when(parsers.re(r'(?:a pessoa )?usa o botão "(?P<nome>[^"]*)"'), target_fixture="antes")
+def usa_o_botao(page: Page, nome: str) -> list[dict[str, float]]:
+    antes = caixas_dos_itens(page)
+    page.get_by_role("button", name=nome, exact=True).click()
+    return antes
+
+
+@when("a pessoa arrasta a árvore", target_fixture="antes")
+def arrasta_a_arvore(page: Page) -> list[dict[str, float]]:
+    antes = caixas_dos_itens(page)
+    arrastar(page)
+    return antes
+
+
+@then("os itens ficam maiores")
+def itens_maiores(page: Page, antes: list[dict[str, float]]) -> None:
+    for caixa, anterior in zip(caixas_dos_itens(page), antes, strict=True):
+        assert caixa["width"] > anterior["width"]
+
+
+@then("os itens mudam de lugar na tela")
+def itens_mudam_de_lugar(page: Page, antes: list[dict[str, float]]) -> None:
+    for caixa, anterior in zip(caixas_dos_itens(page), antes, strict=True):
+        assert caixa["x"] > anterior["x"]
+        assert caixa["y"] > anterior["y"]
+
+
+@then("todos os itens voltam a caber na área da árvore")
+def itens_cabem(page: Page) -> None:
+    area = arvore(page).bounding_box()
+    assert area is not None
+    for caixa in caixas_dos_itens(page):
+        assert caixa["left"] >= area["x"]
+        assert caixa["top"] >= area["y"]
+        assert caixa["right"] <= area["x"] + area["width"]
+        assert caixa["bottom"] <= area["y"] + area["height"]
+
+
+@when("aproxima e arrasta a árvore", target_fixture="vista")
+def aproxima_e_arrasta(page: Page) -> str:
+    inicial = arvore(page).get_attribute("viewBox")
+    page.get_by_role("button", name="Aproximar", exact=True).click()
+    arrastar(page)
+    vista = arvore(page).get_attribute("viewBox")
+    assert vista is not None
+    assert vista != inicial
+    return vista
+
+
+@then(parsers.parse('em até 2 segundos o primeiro registro do painel é "{texto}"'))
+def primeiro_registro(page: Page, texto: str) -> None:
+    primeiro = painel(page).locator(".registros .texto").first
+    expect(primeiro).to_have_text(texto, timeout=PRAZO_DA_ATUALIZACAO)
+
+
+@then(parsers.parse('a métrica {metrica:d} mostra progresso "{progresso}"'))
+def metrica_mostra_progresso(page: Page, metrica: int, progresso: str) -> None:
+    expect(no_da_arvore(page, f"métrica {metrica}").locator(".numero")).to_have_text(progresso)
+
+
+@then(parsers.parse('"{nome}" continua escolhido, com a árvore na mesma posição e aproximação'))
+def continua_escolhido(page: Page, nome: str, vista: str) -> None:
+    expect(indicador_de_nome(page, nome)).to_have_attribute("aria-selected", "true")
+    expect(painel(page).get_by_role("heading", level=2)).to_have_text(nome)
+    expect(arvore(page)).to_have_attribute("viewBox", vista)
+
+
+@then(parsers.parse('em até 2 segundos o painel mostra o resumo do ano e o aviso "{aviso}"'))
+def resumo_e_aviso(page: Page, aviso: str) -> None:
+    expect(painel(page).get_by_text(aviso, exact=True)).to_be_visible(timeout=PRAZO_DA_ATUALIZACAO)
+    expect(painel(page).get_by_role("heading", level=2)).to_have_text("Plano de 2027")
+
+
+@then(parsers.re(r'(?:em até 2 segundos )?a tela mostra (?P<textos>"[^"]*"(?: e "[^"]*")*)$'))
+def tela_mostra(page: Page, textos: str) -> None:
+    for texto in textos_citados(textos):
+        mostrado = page.get_by_text(texto, exact=True).filter(visible=True)
+        expect(mostrado).to_be_visible(timeout=PRAZO_DA_ATUALIZACAO)
+
+
+@when("mapa web é encerrado")
+def mapa_web_encerrado(processo_da_interface: subprocess.Popen[str]) -> None:
+    processo_da_interface.send_signal(signal.SIGINT)
+    processo_da_interface.wait(LIMITE_EM_SEGUNDOS)
+
+
+@then("a árvore continua visível")
+def arvore_continua_visivel(page: Page) -> None:
+    expect(arvore(page)).to_be_visible()
+    expect(nos_do_nivel(page, "metrica")).to_have_count(16)
+
+
+@when("chega à árvore com Tab")
+def chega_com_tab(page: Page) -> None:
+    chegar_a_arvore_com_tab(page)
+    expect(item_em_foco(page)).to_have_attribute("data-item", "plano-1")
+
+
+@then("as teclas levam a estes itens:")
+def teclas_levam(page: Page, datatable: list[list[str]]) -> None:
+    for linha in linhas_da_tabela(datatable):
+        page.keyboard.press(TECLAS[linha["tecla"]])
+        nivel, identificador = linha["item em foco"].split()
+        expect(item_em_foco(page)).to_have_attribute("data-item", f"{NIVEIS[nivel]}-{identificador}")
+
+
+@then("o item em foco tem um contorno visível")
+def contorno_do_foco(page: Page) -> None:
+    expect(item_em_foco(page).locator(".destaque")).to_be_visible()
+    expect(page.locator('[data-item][tabindex="0"]')).to_have_count(1)
+
+
+@when(parsers.parse("leva o foco ao indicador {indicador:d} pelo teclado"))
+def leva_o_foco(page: Page, indicador: int) -> None:
+    chegar_a_arvore_com_tab(page)
+    for tecla in ("ArrowRight", "ArrowDown", "ArrowRight", "ArrowRight"):
+        page.keyboard.press(tecla)
+    expect(item_em_foco(page)).to_have_attribute("data-item", f"indicador-{indicador}")
+
+
+@when(parsers.re(r"(?:a pessoa )?aperta (?P<tecla>\w+)"))
+def aperta(page: Page, tecla: str) -> None:
+    page.keyboard.press({"Esc": "Escape"}.get(tecla, tecla))
+
+
+@then(parsers.parse('o painel mostra os dados de "{nome}"'))
+def painel_mostra_os_dados(page: Page, nome: str) -> None:
+    expect(painel(page).get_by_role("heading", level=2)).to_have_text(nome)
+    mostra_os_textos(page, ["Medida em kg, menor é melhor"])
+
+
+@then("o painel mostra o resumo do ano")
+def painel_mostra_o_resumo_do_ano(page: Page) -> None:
+    expect(painel(page).get_by_role("heading", level=2)).to_have_text("Plano de 2027")
+    mostra_os_textos(page, ["Atrasos"])
+
+
+@when("a pessoa aproxima a árvore até um indicador", target_fixture="indicador_aproximado")
+def aproxima_ate_um_indicador(page: Page) -> str:
+    indicador = page.locator('[data-item^="indicador-"]').first
+    chave = indicador.get_attribute("data-item")
+    assert chave is not None
+    for _ in range(12):
+        caixa = indicador.locator(".corpo").bounding_box()
+        assert caixa is not None
+        page.mouse.move(caixa["x"] + caixa["width"] / 2, caixa["y"] + caixa["height"] / 2)
+        page.mouse.wheel(0, -300)
+    return chave
+
+
+@then("o nome desse indicador fica visível")
+def nome_do_indicador_visivel(page: Page, indicador_aproximado: str) -> None:
+    expect(page.locator(f'[data-alvo="{indicador_aproximado}"]')).to_be_visible()
+    expect(page.locator(f'[data-item="{indicador_aproximado}"]')).to_be_in_viewport()
