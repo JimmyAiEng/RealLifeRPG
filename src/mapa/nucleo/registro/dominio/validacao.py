@@ -46,6 +46,13 @@ def _identificador(informado: object) -> int:
     return informado
 
 
+def identificador_a_listar(informado: object) -> int:
+    """O ID do indicador cujos registros foram pedidos."""
+    if informado is None:
+        raise ErroDoMapa("Falta o ID do indicador.", VER_OS_IDS)
+    return _identificador(informado)
+
+
 def indicador_inexistente(indicador: int) -> ErroDoMapa:
     """A recusa de um ID que não é de nenhum indicador."""
     return ErroDoMapa(f"O indicador {indicador} não existe.", VER_OS_IDS)

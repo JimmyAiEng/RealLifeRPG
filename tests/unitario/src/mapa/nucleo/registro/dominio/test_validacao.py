@@ -176,3 +176,20 @@ def test_data_futura() -> None:
     assert mensagem_da_recusa(lambda: validacao.recusar_data_futura(amanha, HOJE)) == (
         "A data 21/04/2027 ainda não chegou. Registre o que ocorreu até hoje, 20/04/2027."
     )
+
+
+@pytest.mark.parametrize(
+    ("indicador", "mensagem"),
+    [
+        (None, "Falta o ID do indicador. Use listar_indicadores para ver os IDs."),
+        ("1", "O ID do indicador precisa ser um número inteiro. Use listar_indicadores para ver os IDs."),
+        (True, "O ID do indicador precisa ser um número inteiro. Use listar_indicadores para ver os IDs."),
+        (1.0, "O ID do indicador precisa ser um número inteiro. Use listar_indicadores para ver os IDs."),
+    ],
+)
+def test_indicador_a_listar_recusado(indicador: object, mensagem: str) -> None:
+    assert mensagem_da_recusa(lambda: validacao.identificador_a_listar(indicador)) == mensagem
+
+
+def test_indicador_a_listar_inteiro() -> None:
+    assert validacao.identificador_a_listar(99) == 99

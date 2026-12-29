@@ -1,4 +1,4 @@
-"""Lista os indicadores do plano que está valendo."""
+"""Lista os indicadores do plano que está valendo e os registros de um indicador."""
 
 import sqlite3
 from datetime import date
@@ -7,8 +7,10 @@ from typing import Any, cast
 from mapa.nucleo.banco import transacao_de_leitura
 from mapa.nucleo.erros import ErroDoMapa
 from mapa.nucleo.plano.dominio.plano import EM_MONTAGEM, VALENDO, Indicador, Plano, estado
+from mapa.nucleo.plano.dominio.validacao import MAIOR_ID
 from mapa.nucleo.plano.infraestrutura import repositorio as repositorio_do_plano
 from mapa.nucleo.registro.aplicacao.registrar import plano_em_montagem
+from mapa.nucleo.registro.dominio import validacao
 from mapa.nucleo.registro.dominio.progresso import calcular, texto_do_progresso
 from mapa.nucleo.registro.infraestrutura import repositorio
 from mapa.nucleo.relogio import hoje
@@ -48,6 +50,26 @@ def _andamento(conexao: sqlite3.Connection, indicador: Indicador, data_de_hoje: 
                 }
             )
     return andamento
+
+
+def listar_registros(indicador: object) -> dict[str, Any]:
+    """Os registros que contam e os anulados de um indicador, de qualquer plano.
+
+    Datas e valores saem como `date` e `Decimal`.
+    """
+    identificador = validacao.identificador_a_listar(indicador)
+    with transacao_de_leitura() as conexao:
+        if not (
+            1 <= identificador <= MAIOR_ID
+            and repositorio_do_plano.plano_do_item(conexao, "indicador", identificador)
+        ):
+            raise validacao.indicador_inexistente(identificador)
+        return {
+            "indicador": identificador,
+            "nome": repositorio_do_plano.ler_indicador(conexao, identificador).nome,
+            "registros": repositorio.registros_com_texto(conexao, identificador),
+            "anulados": repositorio.anulados_com_texto(conexao, identificador),
+        }
 
 
 def listar_indicadores() -> dict[str, Any]:

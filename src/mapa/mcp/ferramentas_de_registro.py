@@ -50,7 +50,12 @@ def registrar_valor(
     return responder(lambda: registrar.registrar_valor(indicador, data, valor, texto))
 
 
+def listar_registros(indicador: Inteiro = None) -> Resposta:
+    """Mostra os registros de um indicador, com os IDs, e à parte os que foram anulados."""
+    return responder(lambda: consulta.listar_registros(indicador))
+
+
 def registrar_ferramentas(servidor: MCPServer) -> None:
     """Põe as ferramentas de registro no servidor."""
-    for ferramenta in (listar_indicadores, registrar_valor):
+    for ferramenta in (listar_indicadores, registrar_valor, listar_registros):
         servidor.add_tool(ferramenta)

@@ -47,6 +47,10 @@ MIGRACOES: Sequence[Migracao] = (
         "data TEXT NOT NULL, comando TEXT NOT NULL, item TEXT NOT NULL, "
         "antes TEXT, depois TEXT, motivo TEXT NOT NULL) STRICT",
     ),
+    (
+        "ALTER TABLE registro ADD COLUMN anulado_em TEXT",
+        "ALTER TABLE registro ADD COLUMN motivo_da_anulacao TEXT",
+    ),
 )
 
 

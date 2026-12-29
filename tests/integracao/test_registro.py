@@ -1,6 +1,9 @@
 """Registro de valores com o banco real."""
 
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from datetime import date
+from decimal import Decimal
 from pathlib import Path
 from threading import Barrier
 from typing import Any
@@ -10,11 +13,22 @@ import pytest
 from mcp.server import MCPServer
 
 from mapa.mcp import ferramentas_de_registro
-from mapa.nucleo.banco import preparar_banco, revisao_atual, transacao_de_leitura
+from mapa.nucleo.banco import (
+    conectar,
+    preparar_banco,
+    revisao_atual,
+    transacao_de_escrita,
+    transacao_de_leitura,
+)
 from mapa.nucleo.erros import ErroDoMapa
+from mapa.nucleo.migracoes import MIGRACOES, aplicar_migracoes
 from mapa.nucleo.mudanca.aplicacao import mudar
+from mapa.nucleo.pasta_de_dados import caminho_do_banco, criar_arquivo_privado
 from mapa.nucleo.plano.aplicacao import conclusao, montagem
+from mapa.nucleo.plano.infraestrutura import repositorio as repositorio_do_plano
 from mapa.nucleo.registro.aplicacao import consulta, registrar
+from mapa.nucleo.registro.dominio.validacao import Envio
+from mapa.nucleo.registro.infraestrutura import repositorio
 
 CAFES = 1
 PESO = 2
@@ -307,3 +321,152 @@ def test_texto_com_cara_de_json_e_guardado_como_veio(monkeypatch: pytest.MonkeyP
     anyio.run(servidor.call_tool, "registrar_valor", envio)
 
     assert [registro[4] for registro in gravados()] == [texto]
+
+
+def anular_no_banco(identificador: int) -> None:
+    with transacao_de_escrita() as conexao:
+        conexao.execute(
+            "UPDATE registro SET anulado_em = '2027-02-16', motivo_da_anulacao = 'Engano' WHERE id = ?",
+            (identificador,),
+        )
+
+
+def test_lista_so_o_indicador_pedido_do_fato_mais_novo_para_o_mais_antigo(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    plano_valendo(monkeypatch)
+    for indicador, data, valor, texto in (
+        (CAFES, "2027-02-10", 1, "Segundo"),
+        (CAFES, "2027-02-15", 10, "Terceiro"),
+        (PESO, "2027-02-12", 89, "Peso"),
+        (CAFES, "2027-02-09", 1, "Primeiro"),
+        (CAFES, "2027-02-10", 2, "Do mesmo dia"),
+    ):
+        registrar.registrar_valor(indicador, data, valor, texto)
+
+    assert ferramentas_de_registro.listar_registros(CAFES) == {
+        "status": "success",
+        "indicador": CAFES,
+        "nome": "Cafés",
+        "registros": [
+            {"id": 2, "data": "2027-02-15", "valor": 10, "texto": "Terceiro"},
+            {"id": 5, "data": "2027-02-10", "valor": 2, "texto": "Do mesmo dia"},
+            {"id": 1, "data": "2027-02-10", "valor": 1, "texto": "Segundo"},
+            {"id": 4, "data": "2027-02-09", "valor": 1, "texto": "Primeiro"},
+        ],
+        "anulados": [],
+    }
+
+
+def test_lista_de_indicador_sem_registro_vem_vazia(monkeypatch: pytest.MonkeyPatch) -> None:
+    plano_valendo(monkeypatch)
+
+    lista = consulta.listar_registros(CAFES)
+
+    assert lista["registros"] == []
+    assert lista["anulados"] == []
+
+
+@pytest.mark.parametrize(
+    ("indicador", "recusa"),
+    [
+        (None, "Falta o ID do indicador."),
+        ("1", "O ID do indicador precisa ser um número inteiro."),
+        (0, "O indicador 0 não existe."),
+        (99, "O indicador 99 não existe."),
+        (10**30, f"O indicador {10**30} não existe."),
+    ],
+)
+def test_lista_recusada(monkeypatch: pytest.MonkeyPatch, indicador: Any, recusa: str) -> None:
+    plano_valendo(monkeypatch)
+
+    assert ferramentas_de_registro.listar_registros(indicador) == {
+        "status": "error",
+        "mensagem": f"{recusa} Use listar_indicadores para ver os IDs.",
+    }
+
+
+def test_lista_de_indicador_removido_e_recusada_como_inexistente(monkeypatch: pytest.MonkeyPatch) -> None:
+    plano_valendo(monkeypatch)
+    mudar.remover_item("indicador", PESO, "Não vou mais medir")
+
+    with pytest.raises(ErroDoMapa) as recusa:
+        consulta.listar_registros(PESO)
+
+    assert mensagem(recusa.value) == "O indicador 2 não existe. Use listar_indicadores para ver os IDs."
+
+
+def test_lista_continua_mostrando_depois_do_plano_encerrado(monkeypatch: pytest.MonkeyPatch) -> None:
+    plano_valendo(monkeypatch)
+    registrar.registrar_valor(CAFES, "2027-02-09", 1, "Café")
+    fixar_data(monkeypatch, "2028-01-02")
+
+    assert [registro["id"] for registro in consulta.listar_registros(CAFES)["registros"]] == [1]
+
+
+def test_registro_anulado_so_aparece_na_lista_de_anulados(monkeypatch: pytest.MonkeyPatch) -> None:
+    plano_valendo(monkeypatch)
+    registrar.registrar_valor(CAFES, "2027-02-09", 1, "Café")
+    registrar.registrar_valor(CAFES, "2027-02-15", 10, "Café com a Dani")
+    anular_no_banco(2)
+
+    with transacao_de_leitura() as conexao:
+        envio = Envio(CAFES, date(2027, 2, 15), Decimal(10), "Café com a Dani")
+        assert repositorio.registro_identico(conexao, envio) is None
+        assert repositorio.ultimos_registros(conexao) == {CAFES: date(2027, 2, 9)}
+        assert [registro["id"] for registro in repositorio.registros_com_texto(conexao, CAFES)] == [1]
+        assert [registro.id for registro in repositorio.registros_do_plano(conexao, 1)[CAFES]] == [1]
+        assert [registro.id for registro in repositorio.registros_do_indicador(conexao, CAFES)] == [1]
+    lista = ferramentas_de_registro.listar_registros(CAFES)
+    assert [registro["id"] for registro in lista["registros"]] == [1]
+    assert lista["anulados"] == [
+        {
+            "id": 2,
+            "data": "2027-02-15",
+            "valor": 10,
+            "texto": "Café com a Dani",
+            "anulado_em": "2027-02-16",
+            "motivo": "Engano",
+        }
+    ]
+
+
+def test_envio_igual_ao_anulado_e_aceito_com_id_novo_e_conta(monkeypatch: pytest.MonkeyPatch) -> None:
+    plano_valendo(monkeypatch)
+    registrar.registrar_valor(CAFES, "2027-02-09", 1, "Café")
+    anular_no_banco(1)
+
+    novo = registrar.registrar_valor(CAFES, "2027-02-09", 1, "Café")
+
+    assert novo["id"] == 2
+    assert novo["metricas"][0]["antes"] == 0
+    assert novo["metricas"][0]["depois"] == 1
+
+
+def test_banco_com_registro_ganha_as_colunas_da_anulacao_sem_perder_nada(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("MAPA_DADOS", str(tmp_path / "antigo"))
+    publicadas = "SELECT id, indicador, data, valor, texto, registrado_em FROM registro"
+    criar_arquivo_privado(caminho_do_banco())
+    with closing(conectar(caminho_do_banco(), "rw")) as conexao:
+        aplicar_migracoes(conexao, MIGRACOES[:4])
+        plano = repositorio_do_plano.inserir_plano(conexao, 2027)
+        linha = repositorio_do_plano.inserir_linha(conexao, plano, "Pessoal", "Vida pessoal")
+        objetivo = repositorio_do_plano.inserir_objetivo(conexao, linha, "Descansar", "Descansar")
+        repositorio_do_plano.inserir_indicador(
+            conexao, objetivo, "Cafés", "Cafés tomados", "contagem", None, None
+        )
+        conexao.execute(
+            "INSERT INTO registro (indicador, data, valor, texto, registrado_em) "
+            "VALUES (1, '2027-02-09', '1', 'Café', '2027-02-09T12:00:00-03:00')"
+        )
+        antes = conexao.execute(publicadas).fetchall()
+
+    preparar_banco()
+
+    with transacao_de_leitura() as conexao:
+        assert conexao.execute(publicadas).fetchall() == antes
+        assert conexao.execute("SELECT anulado_em, motivo_da_anulacao FROM registro").fetchall() == [
+            (None, None)
+        ]
