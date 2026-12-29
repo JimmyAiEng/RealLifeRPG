@@ -60,6 +60,8 @@ def calcular(registros: Sequence[Registro], metrica: Metrica, tipo: str, direcao
 
 
 def texto_do_progresso(progresso: Fraction) -> str:
-    """O progresso em porcentagem, truncado em duas casas, para que o quase não apareça como 100%."""
-    inteiro, centesimos = divmod(int(progresso * 10_000), 100)
-    return f"{inteiro},{centesimos:02}".rstrip("0").rstrip(",") + "%"
+    """O progresso em porcentagem, com duas casas cortadas em direção ao zero: o quase não vira 100%."""
+    em_centesimos = int(progresso * 10_000)
+    sinal = "-" if em_centesimos < 0 else ""
+    inteiro, centesimos = divmod(abs(em_centesimos), 100)
+    return sinal + f"{inteiro},{centesimos:02}".rstrip("0").rstrip(",") + "%"

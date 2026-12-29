@@ -322,6 +322,11 @@ def ia_envia(portal: BlockingPortal, ia: Client, respostas: list[Resposta], coma
     respostas.append(enviar(portal, ia, comando))
 
 
+@then(parsers.parse('o estado é "{estado}"'))
+def estado_e(respostas: list[Resposta], estado: str) -> None:
+    assert respostas[-1]["estado"] == estado, respostas[-1]
+
+
 @then(parsers.parse('a resposta tem status "{status}"'))
 def resposta_tem_status(respostas: list[Resposta], status: str) -> None:
     assert respostas[-1]["status"] == status, respostas[-1]

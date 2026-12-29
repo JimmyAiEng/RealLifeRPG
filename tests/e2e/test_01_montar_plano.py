@@ -248,11 +248,6 @@ def concluiu_com_encerradas(respostas: list[Resposta], lista: str) -> None:
     assert respostas[-1]["metricas_encerradas"] == [int(numero) for numero in re.findall(r"\d+", lista)]
 
 
-@then(parsers.parse('o estado é "{estado}"'))
-def estado_e(respostas: list[Resposta], estado: str) -> None:
-    assert respostas[-1]["estado"] == estado, respostas[-1]
-
-
 @then(parsers.parse('o ver_plano mostra o estado "{estado}"'))
 def mostra_o_estado(portal: BlockingPortal, ia: Client, estado: str) -> None:
     assert ver_plano(portal, ia)["estado"] == estado
