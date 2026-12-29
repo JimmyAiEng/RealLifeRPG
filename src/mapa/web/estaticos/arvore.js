@@ -4,7 +4,7 @@ const ITENS_ABAIXO = ["linhas", "objetivos", "indicadores", "metricas"];
 const NIVEL_DA_METRICA = 4;
 const RAIOS_DOS_ANEIS = [0, 80, 150, 225, 305];
 const RAIOS_DOS_ITENS = [30, 20, 15, 13, 20];
-const ARCO_MINIMO_POR_METRICA = 48;
+const FOLGA_ENTRE_ITENS = 8;
 const MARGEM = 40;
 const CORES = 8;
 const LETRA_DOS_NOMES_EM_PIXELS = 13;
@@ -37,9 +37,23 @@ const fatias = (no) => Math.max(1, no.abaixo.reduce((soma, filho) => soma + fati
 
 const temMetrica = (no) => no.nivel === NIVEL_DA_METRICA || no.abaixo.some(temMetrica);
 
-function posicionar(raiz) {
-  const perimetro = 2 * Math.PI * RAIOS_DOS_ANEIS[NIVEL_DA_METRICA];
-  const ampliacao = Math.max(1, (fatias(raiz) * ARCO_MINIMO_POR_METRICA) / perimetro);
+function ampliacaoSemSobreposicao(itens) {
+  const anguloPorFatia = (2 * Math.PI) / fatias(itens[0]);
+  let ampliacao = 1;
+  for (let nivel = 1; nivel <= NIVEL_DA_METRICA; nivel++) {
+    const anel = itens.filter((no) => no.nivel === nivel);
+    const espacoNecessario = 2 * RAIOS_DOS_ITENS[nivel] + FOLGA_ENTRE_ITENS;
+    anel.forEach((no, posicao) => {
+      const vizinho = anel[(posicao + 1) % anel.length];
+      const angulo = ((fatias(no) + fatias(vizinho)) / 2) * anguloPorFatia;
+      ampliacao = Math.max(ampliacao, espacoNecessario / (angulo * RAIOS_DOS_ANEIS[nivel]));
+    });
+  }
+  return ampliacao;
+}
+
+function posicionar(itens) {
+  const ampliacao = ampliacaoSemSobreposicao(itens);
   const distribuir = (no, inicio, fim) => {
     const angulo = (inicio + fim) / 2;
     const raio = RAIOS_DOS_ANEIS[no.nivel] * ampliacao;
@@ -52,7 +66,7 @@ function posicionar(raiz) {
       comeco = termino;
     }
   };
-  distribuir(raiz, 0, 2 * Math.PI);
+  distribuir(itens[0], 0, 2 * Math.PI);
   return RAIOS_DOS_ANEIS[NIVEL_DA_METRICA] * ampliacao + MARGEM;
 }
 
@@ -116,7 +130,7 @@ function desenharNome(no) {
 }
 
 export function desenhar(svg, itens) {
-  const meioLado = posicionar(itens[0]);
+  const meioLado = posicionar(itens);
   const ligacoes = itens.slice(1).map((no) =>
     elemento("line", {
       class: `cor-${no.cor}`,

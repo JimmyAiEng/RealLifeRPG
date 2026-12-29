@@ -4,6 +4,7 @@ import math
 import re
 import signal
 import subprocess
+from calendar import monthrange
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -43,6 +44,30 @@ BIMESTRES = (
     ("2027-11-01", "2027-12-31"),
 )
 PRAZO_DA_ATUALIZACAO = 2000
+MENSAIS = tuple((f"2027-{mes:02}-01", f"2027-{mes:02}-{monthrange(2027, mes)[1]}") for mes in range(1, 13))
+ANUAL = (("2027-01-01", "2027-12-31"),)
+PLANO_DESIGUAL = (
+    ("Saúde", 34, "Cuidar do corpo", 3, MENSAIS),
+    ("Família", 33, "Conviver mais", 1, ANUAL),
+    ("Lazer", 33, "Descansar", 1, ANUAL),
+)
+ITENS_SOBREPOSTOS = """
+    () => {
+        const itens = [...document.querySelectorAll("#arvore [data-item]")].map((item) => {
+            const { x, y, width } = item.querySelector(".corpo").getBoundingClientRect();
+            const raio = width / 2;
+            const nivel = item.getAttribute("aria-level");
+            return { chave: item.dataset.item, nivel, x: x + raio, y: y + raio, raio };
+        });
+        return itens.flatMap((um, posicao) =>
+            itens
+                .slice(posicao + 1)
+                .filter((outro) => um.nivel === outro.nivel)
+                .filter((outro) => Math.hypot(um.x - outro.x, um.y - outro.y) < um.raio + outro.raio)
+                .map((outro) => `${um.chave} sobre ${outro.chave}`),
+        );
+    }
+"""
 CAIXAS_DOS_ITENS = """
     () => [...document.querySelectorAll("#arvore .corpo")]
         .map((corpo) => corpo.getBoundingClientRect().toJSON())
@@ -620,11 +645,7 @@ def aproxima_ate_um_indicador(page: Page) -> str:
     indicador = page.locator('[data-item^="indicador-"]').first
     chave = indicador.get_attribute("data-item")
     assert chave is not None
-    for _ in range(12):
-        caixa = indicador.locator(".corpo").bounding_box()
-        assert caixa is not None
-        page.mouse.move(caixa["x"] + caixa["width"] / 2, caixa["y"] + caixa["height"] / 2)
-        page.mouse.wheel(0, -300)
+    aproximar_ate(page, indicador)
     return chave
 
 
@@ -632,3 +653,103 @@ def aproxima_ate_um_indicador(page: Page) -> str:
 def nome_do_indicador_visivel(page: Page, indicador_aproximado: str) -> None:
     expect(page.locator(f'[data-alvo="{indicador_aproximado}"]')).to_be_visible()
     expect(page.locator(f'[data-item="{indicador_aproximado}"]')).to_be_in_viewport()
+
+
+def centro_na_tela(item: Locator) -> tuple[float, float]:
+    caixa = item.locator(".corpo").bounding_box()
+    assert caixa is not None
+    return caixa["x"] + caixa["width"] / 2, caixa["y"] + caixa["height"] / 2
+
+
+def aproximar_ate(page: Page, item: Locator) -> None:
+    for _ in range(12):
+        page.mouse.move(*centro_na_tela(item))
+        page.mouse.wheel(0, -300)
+
+
+def criar_plano_desigual(portal: BlockingPortal, ia: Client) -> None:
+    plano = criar(portal, ia, "iniciar_plano", ano=2027)
+    pesos = {}
+    for nome_da_linha, peso, nome_do_objetivo, indicadores, periodos in PLANO_DESIGUAL:
+        linha = criar(portal, ia, "definir_linha", plano=plano, nome=nome_da_linha, descricao="d")
+        pesos[linha] = peso
+        objetivo = criar(portal, ia, "definir_objetivo", linha=linha, nome=nome_do_objetivo, descricao="d")
+        for numero in range(1, indicadores + 1):
+            indicador = criar(
+                portal,
+                ia,
+                "definir_indicador",
+                objetivo=objetivo,
+                nome=f"{nome_da_linha} {numero}",
+                descricao="d",
+                tipo="contagem",
+            )
+            for inicio, fim in periodos:
+                criar(portal, ia, "definir_metrica", indicador=indicador, inicio=inicio, fim=fim, valor=1)
+    criar(portal, ia, "definir_pesos", plano=plano, pesos=pesos)
+    criar(portal, ia, "concluir_plano", plano=plano)
+
+
+def titulo_do_painel_vira(page: Page, titulo: str) -> None:
+    cabecalho = painel(page).get_by_role("heading", level=2)
+    expect(cabecalho).to_have_text(titulo, timeout=PRAZO_DA_ATUALIZACAO)
+
+
+def test_plano_desigual_separa_os_itens_e_mostra_todos_os_nomes(
+    page: Page, portal: BlockingPortal, ia: Client, request: pytest.FixtureRequest
+) -> None:
+    criar_plano_desigual(portal, ia)
+    page.set_viewport_size({"width": 1280, "height": 800})
+    abrir(page, request.getfixturevalue("endereco_da_interface"))
+    assert page.evaluate(ITENS_SOBREPOSTOS) == []
+    com_nome = page.locator(".nomes text")
+    expect(com_nome).to_have_count(11)
+    for chave in [nome.get_attribute("data-alvo") for nome in com_nome.all()]:
+        page.get_by_role("button", name="Ver tudo", exact=True).click()
+        item = page.locator(f'[data-item="{chave}"]')
+        aproximar_ate(page, item)
+        page.mouse.click(*centro_na_tela(item))
+        expect(item).to_have_attribute("aria-selected", "true")
+        expect(page.locator(f'[data-alvo="{chave}"]')).to_be_visible()
+
+
+def test_sem_escolha_no_seletor_a_tela_segue_o_plano_padrao(
+    page: Page,
+    portal: BlockingPortal,
+    ambiente: Ambiente,
+    conectar_ia: ConectarIA,
+    request: pytest.FixtureRequest,
+) -> None:
+    with conectar_ia() as ia:
+        criar(portal, ia, "iniciar_plano", ano=2027)
+    ambiente["MAPA_AGORA"] = "2028-01-05T12:00:00-03:00"
+    abrir(page, request.getfixturevalue("endereco_da_interface"))
+    titulo_do_painel_vira(page, "Plano de 2027")
+    with conectar_ia(hoje="2028-01-05") as ia:
+        criar(portal, ia, "iniciar_plano", ano=2028)
+        titulo_do_painel_vira(page, "Plano de 2028")
+
+
+def test_plano_escolhido_fica_ate_ser_removido(
+    page: Page,
+    portal: BlockingPortal,
+    ambiente: Ambiente,
+    ia: Client,
+    request: pytest.FixtureRequest,
+) -> None:
+    montar_historia(portal, ia)
+    definir_pesos_da_historia(portal, ia)
+    criar(portal, ia, "concluir_plano", plano=1)
+    escolhido = criar(portal, ia, "iniciar_plano", ano=2028)
+    ambiente["MAPA_AGORA"] = "2027-07-10T12:00:00-03:00"
+    abrir(page, request.getfixturevalue("endereco_da_interface"))
+    escolhe_o_plano(page, "2028, em montagem")
+    titulo_do_painel_vira(page, "Plano de 2028")
+    criar(portal, ia, "definir_linha", plano=escolhido, nome="Estudos", descricao="d")
+    expect(nos_do_nivel(page, "linha")).to_have_count(1, timeout=PRAZO_DA_ATUALIZACAO)
+    titulo_do_painel_vira(page, "Plano de 2028")
+    chamar(portal, ia, "remover_item", tipo="plano", id=escolhido)
+    titulo_do_painel_vira(page, "Plano de 2027")
+    criar(portal, ia, "iniciar_plano", ano=2028)
+    expect(page.get_by_role("option")).to_have_count(2, timeout=PRAZO_DA_ATUALIZACAO)
+    titulo_do_painel_vira(page, "Plano de 2027")

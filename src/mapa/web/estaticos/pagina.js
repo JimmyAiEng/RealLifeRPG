@@ -90,6 +90,7 @@ async function buscarArvore() {
   if (planoPedido) {
     const resposta = await fetch(`/api/arvore?plano=${planoPedido}`);
     if (resposta.status !== 404) return lerCorpo(resposta);
+    planoPedido = null;
   }
   return pedir("/api/arvore");
 }
@@ -98,7 +99,6 @@ async function atualizar() {
   const pedido = ++ultimoPedidoDaArvore;
   const { revisao, hoje, planos, plano } = await buscarArvore();
   if (pedido !== ultimoPedidoDaArvore) return;
-  planoPedido = plano?.id;
   mostrarSeletor(planos, plano);
   semPlano.hidden = plano !== null;
   conteudo.hidden = plano === null;
