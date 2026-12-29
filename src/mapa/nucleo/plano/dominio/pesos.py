@@ -98,6 +98,8 @@ def conferir(informados: object, plano: int, linhas: dict[int, str]) -> dict[int
 
 
 def _indicador_dividido(indicador: Indicador, peso: Fraction) -> Indicador:
+    if not indicador.metricas:
+        return indicador
     metricas = [
         Metrica(metrica.id, metrica.inicio, metrica.fim, metrica.valor, peso / len(indicador.metricas))
         for metrica in indicador.metricas
@@ -115,7 +117,9 @@ def _indicador_dividido(indicador: Indicador, peso: Fraction) -> Indicador:
 
 
 def _linha_dividida(linha: Linha) -> Linha:
-    quantos_indicadores = sum(len(objetivo.indicadores) for objetivo in linha.objetivos)
+    quantos_indicadores = sum(
+        bool(indicador.metricas) for objetivo in linha.objetivos for indicador in objetivo.indicadores
+    )
     if linha.peso is None or not quantos_indicadores:
         return linha
     de_cada_um = Fraction(linha.peso) / quantos_indicadores
@@ -132,5 +136,5 @@ def _linha_dividida(linha: Linha) -> Linha:
 
 
 def dividir(plano: Plano) -> Plano:
-    """Dá aos indicadores partes iguais do peso da linha, e às métricas, do peso do indicador."""
+    """Dá aos indicadores com métrica partes iguais do peso da linha, e às métricas, do peso do indicador."""
     return Plano(plano.id, plano.ano, [_linha_dividida(linha) for linha in plano.linhas])
