@@ -61,11 +61,11 @@ Funcionalidade: Mudar um plano que está valendo
       Então a resposta tem status "success" e ID 17
       E não falta nada no ver_plano
       E o ver_plano mostra estes pesos:
-        | item        | peso |
-        | indicador 1 | 14   |
-        | métrica 1   | 7    |
-        | indicador 9 | 14   |
-        | métrica 17  | 14   |
+        | item        | peso  |
+        | indicador 1 | 11,67 |
+        | métrica 1   | 5,83  |
+        | indicador 9 | 11,67 |
+        | métrica 17  | 11,67 |
 
     Cenário: Criar uma linha
       Dado o plano da história concluído
@@ -93,7 +93,7 @@ Funcionalidade: Mudar um plano que está valendo
       Então o que falta no ver_plano é "O indicador 8, Viagens curtas, não tem métrica. Defina uma métrica ou remova o indicador."
       E o ver_plano mostra estes pesos:
         | item        | peso |
-        | indicador 5 | 10   |
+        | indicador 5 | 7,5  |
         | indicador 8 | nulo |
 
   Regra: Remover tira o item do plano e guarda os registros
@@ -109,8 +109,8 @@ Funcionalidade: Mudar um plano que está valendo
       E o ver_plano e o listar_indicadores não mostram o indicador 8
       E o ver_plano mostra estes pesos:
         | item        | peso |
-        | indicador 5 | 10   |
-        | métrica 9   | 5    |
+        | indicador 5 | 7,5  |
+        | métrica 9   | 3,75 |
 
     Cenário: Remover uma métrica mantém os registros do indicador
       Dado o plano da história concluído

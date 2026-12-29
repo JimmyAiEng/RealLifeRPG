@@ -22,6 +22,7 @@ from mapa.nucleo.plano.dominio.plano import (
     Plano,
     estado,
     faltas_por_item,
+    indicadores_dos,
 )
 from mapa.nucleo.plano.infraestrutura import repositorio as repositorio_do_plano
 from mapa.nucleo.registro.infraestrutura import repositorio as repositorio_do_registro
@@ -79,18 +80,18 @@ class _Arvore:
     def objetivo(self, objetivo: Objetivo) -> dict[str, Any]:
         return (
             {"id": objetivo.id, "nome": objetivo.nome, "descricao": objetivo.descricao}
-            | self.somas(objetivo.indicadores)
+            | self.somas(indicadores_dos([objetivo]))
             | {
                 "falta": self.falta("objetivo", objetivo.id),
                 "indicadores": [self.indicador(indicador) for indicador in objetivo.indicadores],
+                "intermediarios": [self.objetivo(etapa) for etapa in objetivo.intermediarios],
             }
         )
 
     def linha(self, linha: Linha) -> dict[str, Any]:
-        indicadores = [indicador for objetivo in linha.objetivos for indicador in objetivo.indicadores]
         return (
             {"id": linha.id, "nome": linha.nome, "descricao": linha.descricao}
-            | self.somas(indicadores)
+            | self.somas(indicadores_dos(linha.objetivos))
             | {
                 "falta": self.falta("linha", linha.id),
                 "objetivos": [self.objetivo(objetivo) for objetivo in linha.objetivos],

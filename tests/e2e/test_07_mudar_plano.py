@@ -176,11 +176,6 @@ def mostra_antes_e_depois(respostas: list[Resposta], antes: str, depois: str) ->
     assert (resposta["antes"], resposta["depois"]) == (ler_campos(antes), ler_campos(depois))
 
 
-@then(parsers.parse('a resposta tem status "success" e ID {identificador:d}'))
-def aceito_com_id(respostas: list[Resposta], identificador: int) -> None:
-    assert respostas[-1] == {"status": "success", "id": identificador}
-
-
 @then(parsers.parse("o indicador novo recebe o ID {identificador:d}"))
 def indicador_novo_recebe_o_id(respostas: list[Resposta], identificador: int) -> None:
     assert respostas[-1]["id"] == identificador

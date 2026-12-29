@@ -6,7 +6,14 @@ from typing import Any, cast
 
 from mapa.nucleo.banco import transacao_de_leitura
 from mapa.nucleo.erros import ErroDoMapa
-from mapa.nucleo.plano.dominio.plano import EM_MONTAGEM, VALENDO, Indicador, Plano, estado
+from mapa.nucleo.plano.dominio.plano import (
+    EM_MONTAGEM,
+    VALENDO,
+    Indicador,
+    Plano,
+    com_intermediarios,
+    estado,
+)
 from mapa.nucleo.plano.dominio.validacao import MAIOR_ID
 from mapa.nucleo.plano.infraestrutura import repositorio as repositorio_do_plano
 from mapa.nucleo.registro.aplicacao.registrar import plano_em_montagem
@@ -89,7 +96,7 @@ def listar_indicadores() -> dict[str, Any]:
             | {"ultimo_registro": ultimos.get(indicador.id)}
             | {"metricas": _andamento(conexao, indicador, data_de_hoje)}
             for linha in plano.linhas
-            for objetivo in linha.objetivos
+            for objetivo in com_intermediarios(linha.objetivos)
             for indicador in objetivo.indicadores
         ]
     return {

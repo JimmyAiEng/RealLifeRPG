@@ -116,7 +116,7 @@ def inserir_linhas_completas() -> list[int]:
     with transacao_de_escrita() as conexao:
         for _ in range(LINHAS_POR_QUEDA):
             linha = repositorio.inserir_linha(conexao, 1, "Linha", "Carga")
-            objetivo = repositorio.inserir_objetivo(conexao, linha, "Objetivo", "Carga")
+            objetivo = repositorio.inserir_objetivo(conexao, linha, None, "Objetivo", "Carga")
             for _ in range(INDICADORES_POR_LINHA):
                 indicador = repositorio.inserir_indicador(
                     conexao, objetivo, "Indicador", "Carga", "contagem", None, None

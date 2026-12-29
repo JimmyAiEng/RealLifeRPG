@@ -449,6 +449,10 @@ progress::-moz-progress-bar {
   fill: var(--cor);
 }
 
+#arvore .intermediario .corpo {
+  fill: color-mix(in srgb, var(--cor) 45%, var(--fundo));
+}
+
 #arvore [data-item]:hover .corpo {
   stroke: var(--texto);
 }
@@ -524,6 +528,10 @@ progress::-moz-progress-bar {
 #arvore.com-escolha .nivel-indicador.distante:not(.sem-metrica) .corpo,
 #arvore.com-escolha .alcancada.distante .corpo {
   fill: color-mix(in srgb, var(--cor) 25%, var(--fundo));
+}
+
+#arvore.com-escolha .intermediario.distante:not(.sem-metrica) .corpo {
+  fill: color-mix(in srgb, var(--cor) 12%, var(--fundo));
 }
 
 #arvore text {

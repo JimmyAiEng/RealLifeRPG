@@ -104,9 +104,10 @@ function situacaoDaMetrica(situacao) {
   return elemento("p", comInicialMaiuscula(situacao), { class: classe });
 }
 
-function descricaoDoItem({ dado, nivel }) {
+function descricaoDoItem({ dado, nivel, etapa }) {
   if (nivel === 4) return dado.situacao ? [situacaoDaMetrica(dado.situacao)] : [];
   const descricao = elemento("p", dado.descricao);
+  if (etapa) return [elemento("p", "Objetivo intermediário", { class: "discreto" }), descricao];
   if (nivel !== 3) return [descricao];
   const tipo =
     dado.tipo === "medida" ? `Medida em ${dado.unidade}, ${dado.direcao} é melhor` : "Contagem";

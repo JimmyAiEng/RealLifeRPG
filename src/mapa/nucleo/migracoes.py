@@ -51,6 +51,7 @@ MIGRACOES: Sequence[Migracao] = (
         "ALTER TABLE registro ADD COLUMN anulado_em TEXT",
         "ALTER TABLE registro ADD COLUMN motivo_da_anulacao TEXT",
     ),
+    ("ALTER TABLE objetivo ADD COLUMN leva_a INTEGER REFERENCES objetivo (id) ON DELETE CASCADE",),
 )
 
 

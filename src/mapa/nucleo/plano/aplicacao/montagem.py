@@ -45,8 +45,8 @@ def _exigir_item_aberto(conexao: sqlite3.Connection, item: str, identificador: i
     return concluido
 
 
-def _id_aberto(conexao: sqlite3.Connection, valor: object, item: str) -> int:
-    identificador = validacao.identificador(valor, item)
+def _id_aberto(conexao: sqlite3.Connection, valor: object, item: str, campo: str | None = None) -> int:
+    identificador = validacao.identificador(valor, item, campo)
     _exigir_item_aberto(conexao, item, identificador)
     return identificador
 
@@ -125,12 +125,21 @@ def definir_linha(conexao: sqlite3.Connection, plano: object, nome: object, desc
     )
 
 
-def definir_objetivo(conexao: sqlite3.Connection, linha: object, nome: object, descricao: object) -> int:
-    """Cria um objetivo na linha."""
-    id_da_linha = _id_aberto(conexao, linha, "linha")
+def definir_objetivo(
+    conexao: sqlite3.Connection, linha: object, leva_a: object, nome: object, descricao: object
+) -> int:
+    """Cria um objetivo na linha ou um intermediário, que fica na linha do objetivo a que leva."""
+    validacao.exigir_linha_ou_objetivo(linha, leva_a)
+    if leva_a is None:
+        id_do_destino = None
+        id_da_linha = _id_aberto(conexao, linha, "linha")
+    else:
+        id_do_destino = _id_aberto(conexao, leva_a, "objetivo", "leva_a")
+        id_da_linha = repositorio.item_acima(conexao, "objetivo", id_do_destino)
     return repositorio.inserir_objetivo(
         conexao,
         id_da_linha,
+        id_do_destino,
         _nome_livre(conexao, "objetivo", id_da_linha, nome),
         validacao.descricao(descricao),
     )
