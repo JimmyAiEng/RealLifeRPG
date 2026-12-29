@@ -12,6 +12,7 @@ from mcp.server import MCPServer
 from mapa.mcp import ferramentas_de_registro
 from mapa.nucleo.banco import preparar_banco, revisao_atual, transacao_de_leitura
 from mapa.nucleo.erros import ErroDoMapa
+from mapa.nucleo.mudanca.aplicacao import mudar
 from mapa.nucleo.plano.aplicacao import conclusao, montagem
 from mapa.nucleo.registro.aplicacao import consulta, registrar
 
@@ -40,13 +41,13 @@ def banco_do_teste(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 def montar_plano() -> int:
     plano = montagem.iniciar_plano(2027)
-    linha = montagem.definir_linha(plano, "Carreira", "Desenvolvimento da carreira")
-    objetivo = montagem.definir_objetivo(linha, "Aumentar networking", "Conhecer pessoas")
-    cafes = montagem.definir_indicador(objetivo, "Cafés", "Cafés tomados", "contagem", None, None)
-    montagem.definir_metrica(cafes, "2027-01-01", "2027-06-30", 12)
-    peso = montagem.definir_indicador(objetivo, "Peso", "Peso corporal", "medida", "kg", "menor")
-    montagem.definir_metrica(peso, "2027-01-01", "2027-06-30", 85)
-    montagem.definir_pesos(plano, {str(linha): 100})
+    linha = mudar.definir_linha(plano, "Carreira", "Desenvolvimento da carreira")
+    objetivo = mudar.definir_objetivo(linha, "Aumentar networking", "Conhecer pessoas")
+    cafes = mudar.definir_indicador(objetivo, "Cafés", "Cafés tomados", "contagem", None, None)
+    mudar.definir_metrica(cafes, "2027-01-01", "2027-06-30", 12)
+    peso = mudar.definir_indicador(objetivo, "Peso", "Peso corporal", "medida", "kg", "menor")
+    mudar.definir_metrica(peso, "2027-01-01", "2027-06-30", 85)
+    mudar.definir_pesos(plano, {str(linha): 100})
     return plano
 
 

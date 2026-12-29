@@ -10,6 +10,7 @@ from mcp.server import MCPServer
 from pydantic import WithJsonSchema
 
 from mapa.nucleo.erros import ErroDoMapa
+from mapa.nucleo.mudanca.aplicacao import mudar
 from mapa.nucleo.plano.aplicacao import conclusao, consulta, montagem
 
 Inteiro = Annotated[Any, WithJsonSchema({"type": "integer"})]
@@ -60,12 +61,12 @@ def iniciar_plano(ano: Inteiro = None) -> Resposta:
 
 def definir_linha(plano: Inteiro = None, nome: Texto = None, descricao: Texto = None) -> Resposta:
     """Cria uma linha, uma área da vida, no plano."""
-    return _responder(lambda: {"id": montagem.definir_linha(plano, nome, descricao)})
+    return _responder(lambda: {"id": mudar.definir_linha(plano, nome, descricao)})
 
 
 def definir_objetivo(linha: Inteiro = None, nome: Texto = None, descricao: Texto = None) -> Resposta:
     """Cria um objetivo na linha."""
-    return _responder(lambda: {"id": montagem.definir_objetivo(linha, nome, descricao)})
+    return _responder(lambda: {"id": mudar.definir_objetivo(linha, nome, descricao)})
 
 
 def definir_indicador(  # noqa: PLR0913, PLR0917
@@ -78,7 +79,7 @@ def definir_indicador(  # noqa: PLR0913, PLR0917
 ) -> Resposta:
     """Cria um indicador no objetivo. Unidade e direção são só da medida."""
     return _responder(
-        lambda: {"id": montagem.definir_indicador(objetivo, nome, descricao, tipo, unidade, direcao)}
+        lambda: {"id": mudar.definir_indicador(objetivo, nome, descricao, tipo, unidade, direcao)}
     )
 
 
@@ -86,12 +87,12 @@ def definir_metrica(
     indicador: Inteiro = None, inicio: Data = None, fim: Data = None, valor: Numero = None
 ) -> Resposta:
     """Cria a meta de um período no indicador, com datas AAAA-MM-DD."""
-    return _responder(lambda: {"id": montagem.definir_metrica(indicador, inicio, fim, valor)})
+    return _responder(lambda: {"id": mudar.definir_metrica(indicador, inicio, fim, valor)})
 
 
 def definir_pesos(plano: Inteiro = None, pesos: Pesos = None) -> Resposta:
     """Define de uma vez o peso de todas as linhas, pelo ID delas, em % e somando 100."""
-    return _responder(lambda: {"id": montagem.definir_pesos(plano, pesos)})
+    return _responder(lambda: mudar.definir_pesos(plano, pesos))
 
 
 def corrigir_item(  # noqa: PLR0913, PLR0917
@@ -115,12 +116,12 @@ def corrigir_item(  # noqa: PLR0913, PLR0917
         "fim": fim,
         "valor": valor,
     }
-    return _responder(lambda: {"id": montagem.corrigir_item(tipo, id, informados)})
+    return _responder(lambda: mudar.corrigir_item(tipo, id, informados))
 
 
 def remover_item(tipo: ItemRemovivel = None, id: Inteiro = None) -> Resposta:  # noqa: A002
     """Remove um item e tudo o que está abaixo dele, sem como desfazer."""
-    return _responder(lambda: {"removidos": montagem.remover_item(tipo, id)})
+    return _responder(lambda: mudar.remover_item(tipo, id))
 
 
 def ver_plano(plano: Inteiro = None) -> Resposta:

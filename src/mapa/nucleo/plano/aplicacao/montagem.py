@@ -101,75 +101,78 @@ def iniciar_plano(ano: object) -> int:
         return repositorio.inserir_plano(conexao, ano_do_plano)
 
 
-def definir_linha(plano: object, nome: object, descricao: object) -> int:
+def definir_linha(conexao: sqlite3.Connection, plano: object, nome: object, descricao: object) -> int:
     """Cria uma linha no plano."""
-    with transacao_de_escrita() as conexao:
-        id_do_plano = id_em_montagem(conexao, plano, "plano")
-        return repositorio.inserir_linha(
-            conexao,
-            id_do_plano,
-            _nome_livre(conexao, "linha", id_do_plano, nome),
-            validacao.descricao(descricao),
-        )
+    id_do_plano = id_em_montagem(conexao, plano, "plano")
+    return repositorio.inserir_linha(
+        conexao,
+        id_do_plano,
+        _nome_livre(conexao, "linha", id_do_plano, nome),
+        validacao.descricao(descricao),
+    )
 
 
-def definir_objetivo(linha: object, nome: object, descricao: object) -> int:
+def definir_objetivo(conexao: sqlite3.Connection, linha: object, nome: object, descricao: object) -> int:
     """Cria um objetivo na linha."""
-    with transacao_de_escrita() as conexao:
-        id_da_linha = id_em_montagem(conexao, linha, "linha")
-        return repositorio.inserir_objetivo(
-            conexao,
-            id_da_linha,
-            _nome_livre(conexao, "objetivo", id_da_linha, nome),
-            validacao.descricao(descricao),
-        )
+    id_da_linha = id_em_montagem(conexao, linha, "linha")
+    return repositorio.inserir_objetivo(
+        conexao,
+        id_da_linha,
+        _nome_livre(conexao, "objetivo", id_da_linha, nome),
+        validacao.descricao(descricao),
+    )
 
 
 def definir_indicador(  # noqa: PLR0913, PLR0917
-    objetivo: object, nome: object, descricao: object, tipo: object, unidade: object, direcao: object
+    conexao: sqlite3.Connection,
+    objetivo: object,
+    nome: object,
+    descricao: object,
+    tipo: object,
+    unidade: object,
+    direcao: object,
 ) -> int:
     """Cria um indicador no objetivo. Só a medida tem unidade e direção."""
-    with transacao_de_escrita() as conexao:
-        id_do_objetivo = id_em_montagem(conexao, objetivo, "objetivo")
-        nome_aceito = _nome_livre(conexao, "indicador", id_do_objetivo, nome)
-        descricao_aceita = validacao.descricao(descricao)
-        tipo_aceito = validacao.tipo(tipo)
-        if tipo_aceito == validacao.CONTAGEM:
-            validacao.recusar_campo_de_medida(unidade, "unidade", "unidade")
-            validacao.recusar_campo_de_medida(direcao, "direcao", "direção")
-            direcao_aceita = unidade_aceita = None
-        else:
-            direcao_aceita = validacao.direcao(direcao)
-            unidade_aceita = validacao.unidade(unidade)
-        return repositorio.inserir_indicador(
-            conexao,
-            id_do_objetivo,
-            nome_aceito,
-            descricao_aceita,
-            tipo_aceito,
-            unidade_aceita,
-            direcao_aceita,
-        )
+    id_do_objetivo = id_em_montagem(conexao, objetivo, "objetivo")
+    nome_aceito = _nome_livre(conexao, "indicador", id_do_objetivo, nome)
+    descricao_aceita = validacao.descricao(descricao)
+    tipo_aceito = validacao.tipo(tipo)
+    if tipo_aceito == validacao.CONTAGEM:
+        validacao.recusar_campo_de_medida(unidade, "unidade", "unidade")
+        validacao.recusar_campo_de_medida(direcao, "direcao", "direção")
+        direcao_aceita = unidade_aceita = None
+    else:
+        direcao_aceita = validacao.direcao(direcao)
+        unidade_aceita = validacao.unidade(unidade)
+    return repositorio.inserir_indicador(
+        conexao,
+        id_do_objetivo,
+        nome_aceito,
+        descricao_aceita,
+        tipo_aceito,
+        unidade_aceita,
+        direcao_aceita,
+    )
 
 
-def definir_metrica(indicador: object, inicio: object, fim: object, valor: object) -> int:
+def definir_metrica(
+    conexao: sqlite3.Connection, indicador: object, inicio: object, fim: object, valor: object
+) -> int:
     """Cria a meta de um período no indicador."""
-    with transacao_de_escrita() as conexao:
-        id_do_indicador = id_em_montagem(conexao, indicador, "indicador")
-        tipo, ano = cast("tuple[str, int]", repositorio.indicador_e_ano(conexao, id_do_indicador))
-        primeiro_dia, ultimo_dia = validacao.periodo(inicio, fim, ano)
-        meta = validacao.valor(valor, tipo)
-        _periodo_livre(conexao, id_do_indicador, primeiro_dia, ultimo_dia)
-        return repositorio.inserir_metrica(conexao, id_do_indicador, primeiro_dia, ultimo_dia, meta)
+    id_do_indicador = id_em_montagem(conexao, indicador, "indicador")
+    tipo, ano = cast("tuple[str, int]", repositorio.indicador_e_ano(conexao, id_do_indicador))
+    primeiro_dia, ultimo_dia = validacao.periodo(inicio, fim, ano)
+    meta = validacao.valor(valor, tipo)
+    _periodo_livre(conexao, id_do_indicador, primeiro_dia, ultimo_dia)
+    return repositorio.inserir_metrica(conexao, id_do_indicador, primeiro_dia, ultimo_dia, meta)
 
 
-def definir_pesos(plano: object, informados: object) -> int:
+def definir_pesos(conexao: sqlite3.Connection, plano: object, informados: object) -> int:
     """Grava de uma vez o peso de todas as linhas do plano, ou nenhum."""
-    with transacao_de_escrita() as conexao:
-        id_do_plano = id_em_montagem(conexao, plano, "plano")
-        linhas = dict(repositorio.nomes_abaixo_de(conexao, "linha", id_do_plano))
-        repositorio.gravar_pesos(conexao, pesos.conferir(informados, id_do_plano, linhas))
-        return id_do_plano
+    id_do_plano = id_em_montagem(conexao, plano, "plano")
+    linhas = dict(repositorio.nomes_abaixo_de(conexao, "linha", id_do_plano))
+    repositorio.gravar_pesos(conexao, pesos.conferir(informados, id_do_plano, linhas))
+    return id_do_plano
 
 
 def _item_existente(
@@ -215,23 +218,23 @@ def _corrigir_item_com_nome(
     repositorio.atualizar(conexao, item, identificador, valores)
 
 
-def corrigir_item(tipo: object, identificador: object, informados: dict[str, object]) -> int:
+def corrigir_item(
+    conexao: sqlite3.Connection, tipo: object, identificador: object, informados: dict[str, object]
+) -> int:
     """Muda os campos informados de um item, com as regras da criação. Campo nulo não foi informado."""
-    with transacao_de_escrita() as conexao:
-        item, id_do_item = _item_existente(conexao, tipo, identificador, validacao.ITENS_CORRIGIVEIS)
-        campos = validacao.campos_da_correcao(item, informados)
-        if item == "metrica":
-            _corrigir_metrica(conexao, id_do_item, campos)
-        else:
-            _corrigir_item_com_nome(conexao, item, id_do_item, campos)
-        return id_do_item
+    item, id_do_item = _item_existente(conexao, tipo, identificador, validacao.ITENS_CORRIGIVEIS)
+    campos = validacao.campos_da_correcao(item, informados)
+    if item == "metrica":
+        _corrigir_metrica(conexao, id_do_item, campos)
+    else:
+        _corrigir_item_com_nome(conexao, item, id_do_item, campos)
+    return id_do_item
 
 
-def remover_item(tipo: object, identificador: object) -> dict[str, int]:
+def remover_item(conexao: sqlite3.Connection, tipo: object, identificador: object) -> dict[str, int]:
     """Apaga o item e o que está abaixo dele. A contagem de planos só aparece ao remover um plano."""
-    with transacao_de_escrita() as conexao:
-        item, id_do_item = _item_existente(conexao, tipo, identificador, validacao.ITENS_REMOVIVEIS)
-        removidos = repositorio.remover(conexao, item, id_do_item)
+    item, id_do_item = _item_existente(conexao, tipo, identificador, validacao.ITENS_REMOVIVEIS)
+    removidos = repositorio.remover(conexao, item, id_do_item)
     if item != "plano":
         del removidos["planos"]
     return removidos

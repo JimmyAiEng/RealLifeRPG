@@ -19,6 +19,7 @@ from mcp import Client, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from mapa.nucleo.banco import preparar_banco, transacao_de_escrita, transacao_de_leitura
+from mapa.nucleo.mudanca.aplicacao import mudar
 from mapa.nucleo.plano.aplicacao import consulta, montagem
 from mapa.nucleo.plano.infraestrutura import repositorio
 from mapa.nucleo.verificacao import verificar_banco
@@ -34,13 +35,13 @@ PRIMEIRO_DIA = date(2027, 1, 1)
 REMOVER_LINHAS = """
 import sys
 
-from mapa.nucleo.plano.aplicacao import montagem
+from mapa.nucleo.mudanca.aplicacao import mudar
 
 primeira, *demais = map(int, sys.argv[1:])
-montagem.remover_item("linha", primeira)
+mudar.remover_item("linha", primeira)
 print("pronto", flush=True)
 for linha in demais:
-    montagem.remover_item("linha", linha)
+    mudar.remover_item("linha", linha)
 """
 
 
@@ -56,17 +57,17 @@ def montar_plano_grande() -> None:
     """10 linhas, 40 indicadores e 480 métricas, com pesos."""
     linhas = []
     for numero in range(10):
-        linha = montagem.definir_linha(1, f"Linha {numero}", "Carga")
-        objetivo = montagem.definir_objetivo(linha, "Objetivo", "Carga")
+        linha = mudar.definir_linha(1, f"Linha {numero}", "Carga")
+        objetivo = mudar.definir_objetivo(linha, "Objetivo", "Carga")
         for posicao in range(INDICADORES_POR_LINHA):
-            indicador = montagem.definir_indicador(
+            indicador = mudar.definir_indicador(
                 objetivo, f"Indicador {posicao}", "Carga", "contagem", None, None
             )
             for mes in range(1, 13):
                 fim = date(2027, mes, monthrange(2027, mes)[1])
-                montagem.definir_metrica(indicador, f"2027-{mes:02}-01", fim.isoformat(), 1)
+                mudar.definir_metrica(indicador, f"2027-{mes:02}-01", fim.isoformat(), 1)
         linhas.append(linha)
-    montagem.definir_pesos(1, {str(linha): 10 for linha in linhas})
+    mudar.definir_pesos(1, {str(linha): 10 for linha in linhas})
 
 
 async def segundos_do_ver_plano() -> float:
@@ -89,12 +90,12 @@ def test_ver_plano_grande_responde_em_ate_500_ms() -> None:
 
 
 def gravar_itens(autor: int) -> None:
-    linha = montagem.definir_linha(1, f"Linha {autor}", "Carga")
-    objetivo = montagem.definir_objetivo(linha, "Objetivo", "Carga")
-    indicador = montagem.definir_indicador(objetivo, "Indicador", "Carga", "contagem", None, None)
+    linha = mudar.definir_linha(1, f"Linha {autor}", "Carga")
+    objetivo = mudar.definir_objetivo(linha, "Objetivo", "Carga")
+    indicador = mudar.definir_indicador(objetivo, "Indicador", "Carga", "contagem", None, None)
     for dias in range(GRAVACOES // PROCESSOS - 3):
         dia = (PRIMEIRO_DIA + timedelta(dias)).isoformat()
-        montagem.definir_metrica(indicador, dia, dia, 1)
+        mudar.definir_metrica(indicador, dia, dia, 1)
 
 
 def test_processos_gravam_itens_juntos_sem_erro() -> None:

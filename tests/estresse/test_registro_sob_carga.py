@@ -19,6 +19,7 @@ from mcp import Client, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from mapa.nucleo.banco import preparar_banco, revisao_atual, transacao_de_escrita, transacao_de_leitura
+from mapa.nucleo.mudanca.aplicacao import mudar
 from mapa.nucleo.plano.aplicacao import conclusao, montagem
 from mapa.nucleo.registro.aplicacao import registrar
 from mapa.nucleo.registro.dominio.validacao import Envio
@@ -56,18 +57,16 @@ def indicador(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> int:
     plano = montagem.iniciar_plano(2027)
     linhas, indicadores = [], []
     for numero in range(LINHAS):
-        linha = montagem.definir_linha(plano, f"Linha {numero}", "Carga")
-        objetivo = montagem.definir_objetivo(linha, "Objetivo", "Carga")
+        linha = mudar.definir_linha(plano, f"Linha {numero}", "Carga")
+        objetivo = mudar.definir_objetivo(linha, "Objetivo", "Carga")
         for posicao in range(INDICADORES_POR_LINHA):
-            novo = montagem.definir_indicador(
-                objetivo, f"Indicador {posicao}", "Carga", "medida", "kg", "menor"
-            )
+            novo = mudar.definir_indicador(objetivo, f"Indicador {posicao}", "Carga", "medida", "kg", "menor")
             for mes in range(1, 13):
                 fim = date(2027, mes, monthrange(2027, mes)[1])
-                montagem.definir_metrica(novo, f"2027-{mes:02}-01", fim.isoformat(), 1)
+                mudar.definir_metrica(novo, f"2027-{mes:02}-01", fim.isoformat(), 1)
             indicadores.append(novo)
         linhas.append(linha)
-    montagem.definir_pesos(plano, {str(linha): 10 for linha in linhas})
+    mudar.definir_pesos(plano, {str(linha): 10 for linha in linhas})
     conclusao.concluir_plano(plano)
     monkeypatch.setenv("MAPA_AGORA", "2027-06-15T12:00:00-03:00")
     return indicadores[0]
