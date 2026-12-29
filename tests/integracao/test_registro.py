@@ -212,6 +212,7 @@ def test_consulta_mostra_o_andamento_das_metricas_de_hoje(monkeypatch: pytest.Mo
                 "nome": "Cafés",
                 "descricao": "Cafés tomados",
                 "tipo": "contagem",
+                "ultimo_registro": "2027-02-09",
                 "metricas": [periodo | {"id": 1, "atual": 6, "alvo": 12, "progresso": "50%"}],
             },
             comum
@@ -222,10 +223,41 @@ def test_consulta_mostra_o_andamento_das_metricas_de_hoje(monkeypatch: pytest.Mo
                 "tipo": "medida",
                 "unidade": "kg",
                 "direcao": "menor",
+                "ultimo_registro": None,
                 "metricas": [periodo | {"id": 2, "atual": None, "alvo": 85, "progresso": "0%"}],
             },
         ],
     }
+
+
+@pytest.mark.parametrize(
+    ("envios", "consultado_em", "esperado"),
+    [
+        ([], "2027-04-20", {CAFES: None, PESO: None}),
+        (
+            [(PESO, "2027-06-10", 89), (PESO, "2027-06-01", 90)],
+            "2027-06-10",
+            {CAFES: None, PESO: "2027-06-10"},
+        ),
+        ([(CAFES, "2027-04-19", 0)], "2027-04-20", {CAFES: "2027-04-19", PESO: None}),
+        ([(CAFES, "2027-06-25", 1)], "2027-08-15", {CAFES: "2027-06-25", PESO: None}),
+        ([(PESO, "2026-12-28", 89)], "2027-01-04", {CAFES: None, PESO: "2026-12-28"}),
+    ],
+    ids=["sem registros", "data do fato", "zero", "periodo anterior", "antes do ano"],
+)
+def test_consulta_mostra_a_data_do_fato_mais_recente(
+    monkeypatch: pytest.MonkeyPatch,
+    envios: list[tuple[int, str, int]],
+    consultado_em: str,
+    esperado: dict[int, str | None],
+) -> None:
+    plano_valendo(monkeypatch, consultado_em)
+    for indicador, data, valor in envios:
+        registrar.registrar_valor(indicador, data, valor, "Anotado")
+
+    indicadores = ferramentas_de_registro.listar_indicadores()["indicadores"]
+
+    assert {indicador["id"]: indicador["ultimo_registro"] for indicador in indicadores} == esperado
 
 
 def test_consulta_de_plano_de_ano_futuro_nao_traz_metricas() -> None:
