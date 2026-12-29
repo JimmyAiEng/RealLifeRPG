@@ -60,6 +60,14 @@ def test_plano_valendo_impede_concluir_outro_ate_31_de_dezembro() -> None:
         exigir_nenhum_valendo(2, planos, hoje)
 
 
+def test_plano_de_ano_anterior_ao_que_vale_nao_pode_mais_ser_concluido() -> None:
+    planos = [(1, 2028, True), (2, 2027, False)]
+    hoje = date(2026, 12, 29)
+
+    with pytest.raises(ErroDoMapa, match="não pode mais ser concluído"):
+        exigir_nenhum_valendo(2, planos, hoje)
+
+
 def test_plano_encerrado_nao_impede_concluir_outro() -> None:
     exigir_nenhum_valendo(2, [(1, 2027, True), (2, 2028, False)], date(2028, 1, 1))
 

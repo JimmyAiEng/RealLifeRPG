@@ -91,8 +91,15 @@ def exigir_montagem(plano: int, ano: int, hoje: date, concluido: bool) -> None:
 
 def exigir_nenhum_valendo(plano: int, planos: list[tuple[int, int, bool]], hoje: date) -> None:
     """Recusa concluir um plano enquanto outro vale. Cada item de `planos` é ID, ano e concluído."""
+    anos = {identificador: ano for identificador, ano, _ in planos}
     for outro, ano, concluido in planos:
         if estado(ano, hoje, concluido) == VALENDO:
+            if anos[plano] < ano:
+                raise ErroDoMapa(
+                    f"O plano {plano}, de {anos[plano]}, não pode mais ser concluído, "
+                    f"porque o plano {outro}, de {ano}, já vale.",
+                    f"Remova o plano {plano}.",
+                )
             raise ErroDoMapa(
                 f"O plano {outro}, de {ano}, vale até 31/12/{ano}, e só um plano vale por vez.",
                 f"Conclua o plano {plano} a partir de 01/01/{ano + 1}.",

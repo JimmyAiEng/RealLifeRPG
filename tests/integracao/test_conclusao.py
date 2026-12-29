@@ -149,6 +149,21 @@ def test_o_plano_do_ano_seguinte_so_conclui_depois_da_virada(monkeypatch: pytest
     assert consulta.ver_plano(2)["estado"] == "valendo"
 
 
+def test_o_plano_de_ano_anterior_ao_que_vale_so_pode_ser_removido() -> None:
+    criar_plano_completo(2028)
+    conclusao.concluir_plano(1)
+    criar_plano_completo(2027)
+    antes = revisao()
+
+    assert mensagem_da_recusa(lambda: conclusao.concluir_plano(2)) == (
+        "O plano 2, de 2027, não pode mais ser concluído, porque o plano 1, de 2028, já vale. "
+        "Remova o plano 2."
+    )
+    assert revisao() == antes
+
+    assert montagem.remover_item("plano", 2)["planos"] == 1
+
+
 def test_iniciar_o_ano_de_um_plano_concluido() -> None:
     criar_plano_completo()
     conclusao.concluir_plano(1)
