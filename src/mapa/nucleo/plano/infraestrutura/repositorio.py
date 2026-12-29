@@ -199,13 +199,31 @@ def inserir_metrica(
     return _inserir(conexao, comando, indicador, inicio.isoformat(), fim.isoformat(), format(valor, "f"))
 
 
+def _metrica(identificador: int, inicio: str, fim: str, valor: str) -> Metrica:
+    return Metrica(identificador, date.fromisoformat(inicio), date.fromisoformat(fim), Decimal(valor))
+
+
+def ler_indicador(conexao: sqlite3.Connection, identificador: int) -> Indicador:
+    """Um indicador que existe, com as métricas na ordem em que foram criadas."""
+    nome, descricao, tipo, unidade, direcao = conexao.execute(
+        "SELECT nome, descricao, tipo, unidade, direcao FROM indicador WHERE id = ?", (identificador,)
+    ).fetchone()
+    metricas = [
+        _metrica(*encontrada)
+        for encontrada in conexao.execute(
+            "SELECT id, inicio, fim, valor FROM metrica WHERE indicador = ? ORDER BY id", (identificador,)
+        )
+    ]
+    return Indicador(identificador, nome, descricao, tipo, unidade, direcao, metricas)
+
+
 def ler_plano(conexao: sqlite3.Connection, identificador: int) -> Plano | None:
     """O plano com todos os itens, na ordem em que foram criados."""
     plano = conexao.execute("SELECT ano FROM plano WHERE id = ?", (identificador,)).fetchone()
     if plano is None:
         return None
     metricas: defaultdict[int, list[Metrica]] = defaultdict(list)
-    for indicador, id_da_metrica, inicio, fim, valor in conexao.execute(
+    for indicador, *encontrada in conexao.execute(
         "SELECT metrica.indicador, metrica.id, metrica.inicio, metrica.fim, metrica.valor FROM metrica "
         "JOIN indicador ON indicador.id = metrica.indicador "
         "JOIN objetivo ON objetivo.id = indicador.objetivo "
@@ -213,8 +231,7 @@ def ler_plano(conexao: sqlite3.Connection, identificador: int) -> Plano | None:
         "WHERE linha.plano = ? ORDER BY metrica.id",
         (identificador,),
     ):
-        metrica = Metrica(id_da_metrica, date.fromisoformat(inicio), date.fromisoformat(fim), Decimal(valor))
-        metricas[indicador].append(metrica)
+        metricas[indicador].append(_metrica(*encontrada))
     indicadores: defaultdict[int, list[Indicador]] = defaultdict(list)
     for objetivo, id_do_indicador, nome, descricao, tipo, unidade, direcao in conexao.execute(
         "SELECT indicador.objetivo, indicador.id, indicador.nome, indicador.descricao, indicador.tipo, "

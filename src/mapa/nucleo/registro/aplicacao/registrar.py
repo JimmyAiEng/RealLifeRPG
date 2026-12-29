@@ -2,11 +2,11 @@
 
 import sqlite3
 from datetime import date
-from typing import Any, cast
+from typing import Any
 
 from mapa.nucleo.banco import transacao_de_escrita
 from mapa.nucleo.erros import ErroDoMapa
-from mapa.nucleo.plano.dominio.plano import EM_MONTAGEM, ENCERRADO, Indicador, Metrica, Plano, estado
+from mapa.nucleo.plano.dominio.plano import EM_MONTAGEM, ENCERRADO, Indicador, Metrica, estado
 from mapa.nucleo.plano.dominio.validacao import CONTAGEM, MAIOR_ID, data_por_extenso
 from mapa.nucleo.plano.infraestrutura import repositorio as repositorio_do_plano
 from mapa.nucleo.registro.dominio import validacao
@@ -50,14 +50,7 @@ def _indicador_do_plano_que_vale(
             f"O plano {plano}, de {ano}, foi encerrado no fim do ano e não recebe mais registros.",
             "Use ver_plano para consultá-lo.",
         )
-    lido = cast("Plano", repositorio_do_plano.ler_plano(conexao, plano))
-    return next(
-        indicador
-        for linha in lido.linhas
-        for objetivo in linha.objetivos
-        for indicador in objetivo.indicadores
-        if indicador.id == identificador
-    )
+    return repositorio_do_plano.ler_indicador(conexao, identificador)
 
 
 def _exigir_metrica_na_data(indicador: Indicador, data: date) -> None:
