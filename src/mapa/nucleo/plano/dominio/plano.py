@@ -127,24 +127,39 @@ def _pesos_completos(linhas: list[Linha]) -> bool:
     return None not in pesos and sum(filter(None, pesos)) == TOTAL_DOS_PESOS
 
 
-def _itens_sem_item_abaixo(plano: Plano) -> list[str]:
+Falta = tuple[str, int, str]
+
+
+def _itens_sem_item_abaixo(plano: Plano) -> list[Falta]:
     if not plano.linhas:
-        return [f"O plano {plano.id} não tem linha. Defina uma linha."]
+        return [("plano", plano.id, f"O plano {plano.id} não tem linha. Defina uma linha.")]
     objetivos = [objetivo for linha in plano.linhas for objetivo in linha.objetivos]
     sem_objetivo = [
-        f"A linha {linha.id}, {linha.nome}, não tem objetivo. Defina um objetivo ou remova a linha."
+        (
+            "linha",
+            linha.id,
+            f"A linha {linha.id}, {linha.nome}, não tem objetivo. Defina um objetivo ou remova a linha.",
+        )
         for linha in plano.linhas
         if not linha.objetivos
     ]
     sem_indicador = [
-        f"O objetivo {objetivo.id}, {objetivo.nome}, não tem indicador. "
-        "Defina um indicador ou remova o objetivo."
+        (
+            "objetivo",
+            objetivo.id,
+            f"O objetivo {objetivo.id}, {objetivo.nome}, não tem indicador. "
+            "Defina um indicador ou remova o objetivo.",
+        )
         for objetivo in objetivos
         if not objetivo.indicadores
     ]
     sem_metrica = [
-        f"O indicador {indicador.id}, {indicador.nome}, não tem métrica. "
-        "Defina uma métrica ou remova o indicador."
+        (
+            "indicador",
+            indicador.id,
+            f"O indicador {indicador.id}, {indicador.nome}, não tem métrica. "
+            "Defina uma métrica ou remova o indicador.",
+        )
         for objetivo in objetivos
         for indicador in objetivo.indicadores
         if not indicador.metricas
@@ -152,7 +167,14 @@ def _itens_sem_item_abaixo(plano: Plano) -> list[str]:
     return sem_objetivo + sem_indicador + sem_metrica
 
 
+def faltas_por_item(plano: Plano) -> list[Falta]:
+    """O tipo do item, o ID dele e a mensagem de cada coisa que falta, os pesos por último."""
+    sem_pesos = (
+        [] if _pesos_completos(plano.linhas) else [("plano", plano.id, "Definir os pesos das linhas.")]
+    )
+    return _itens_sem_item_abaixo(plano) + sem_pesos
+
+
 def o_que_falta(plano: Plano) -> list[str]:
     """O que impede o plano de ser concluído: os itens primeiro, os pesos por último."""
-    sem_pesos = [] if _pesos_completos(plano.linhas) else ["Definir os pesos das linhas."]
-    return _itens_sem_item_abaixo(plano) + sem_pesos
+    return [mensagem for *_, mensagem in faltas_por_item(plano)]

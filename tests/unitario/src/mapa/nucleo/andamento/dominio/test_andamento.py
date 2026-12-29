@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from datetime import date
 from decimal import Decimal
+from fractions import Fraction
 from typing import Any
 
 import pytest
@@ -260,3 +261,60 @@ def test_uma_medida_que_piora_da_avanco_negativo() -> None:
     visao = no_periodo("2027-09-01", "2027-09-30", "2027-09-30", [*ATE_AGOSTO, (5, "2027-09-15", "85.25")])
 
     assert [visao["avanco"], *(cada["avanco"] for cada in visao["linhas"])] == ["-0,93%", "0%", "-0,93%"]
+
+
+@pytest.mark.parametrize(
+    ("hoje", "progresso", "esperada"),
+    [
+        ("2026-12-31", Fraction(1), "ainda não começou"),
+        ("2027-01-01", Fraction(0), "em andamento"),
+        ("2027-03-01", Fraction(1), "alcançada"),
+        ("2027-06-30", Fraction(1, 2), "em andamento"),
+        ("2027-07-01", Fraction(1, 2), "atrasada"),
+        ("2027-07-01", Fraction(1), "alcançada"),
+    ],
+)
+def test_situacao_da_metrica(hoje: str, progresso: Fraction, esperada: str) -> None:
+    metrica = Metrica(1, *PRIMEIRO_SEMESTRE, Decimal(1))
+
+    assert andamento.situacao(metrica, progresso, date.fromisoformat(hoje)) == esperada
+
+
+def test_o_item_soma_o_peso_e_o_conquistado_das_metricas_abaixo() -> None:
+    pessoal, carreira, _ = HISTORIA.linhas
+    hoje = date(2027, 7, 10)
+    enviados = registros(DO_PRIMEIRO_SEMESTRE)
+    da_linha = [cada for objetivo in carreira.objetivos for cada in objetivo.indicadores]
+    peso_corporal = pessoal.objetivos[0].indicadores[0]
+
+    assert andamento.dos_indicadores(da_linha, enviados, hoje) == grupo("70%", "21,87%")
+    assert andamento.dos_indicadores([peso_corporal], enviados, hoje) == grupo("7,5%", "1,87%")
+    assert andamento.da_metrica(peso_corporal, peso_corporal.metricas[0], enviados, hoje) == {
+        "atual": Decimal(87),
+        "progresso": "50%",
+        "situacao": "atrasada",
+        "peso": "3,75%",
+        "conquistado": "1,87%",
+    }
+
+
+def test_item_sem_peso_nao_tem_peso_nem_conquistado() -> None:
+    estudos = HISTORIA.linhas[2].objetivos[0].indicadores
+    hoje = date(2027, 7, 10)
+
+    assert andamento.dos_indicadores(estudos, {}, hoje) == {"peso": None, "conquistado": None}
+    assert andamento.da_metrica(estudos[0], estudos[0].metricas[0], {}, hoje)["conquistado"] is None
+
+
+def test_sem_andamento_so_o_peso_aparece() -> None:
+    cafes = HISTORIA.linhas[1].objetivos[0].indicadores[0]
+    hoje = date(2027, 7, 10)
+
+    assert andamento.dos_indicadores([cafes], None, hoje) == {"peso": "17,5%", "conquistado": None}
+    assert andamento.da_metrica(cafes, cafes.metricas[0], None, hoje) == {
+        "atual": None,
+        "progresso": None,
+        "situacao": None,
+        "peso": "8,75%",
+        "conquistado": None,
+    }

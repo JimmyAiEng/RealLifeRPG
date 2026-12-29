@@ -12,6 +12,7 @@ from starlette.staticfiles import StaticFiles
 
 from mapa.nucleo.banco import preparar_banco
 from mapa.nucleo.erros import ErroDoMapa
+from mapa.web.rotas import ROTAS_DA_ARVORE
 from mapa.web.seguranca import PROTECOES
 
 ENDERECO_LOCAL = "127.0.0.1"
@@ -27,6 +28,7 @@ def criar_aplicacao() -> Starlette:
     return Starlette(
         routes=[
             Route("/", _pagina),
+            *ROTAS_DA_ARVORE,
             Mount("/estaticos", StaticFiles(directory=ARQUIVOS_DA_PAGINA)),
         ],
         middleware=PROTECOES,

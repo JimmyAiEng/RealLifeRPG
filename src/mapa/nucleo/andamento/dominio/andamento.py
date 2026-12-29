@@ -23,14 +23,17 @@ class _Meta:
     peso: Fraction
 
 
-def _metas_da_linha(linha: Linha) -> list[_Meta]:
+def _metas(indicadores: Sequence[Indicador]) -> list[_Meta]:
     return [
         _Meta(indicador, metrica, metrica.peso)
-        for objetivo in linha.objetivos
-        for indicador in objetivo.indicadores
+        for indicador in indicadores
         for metrica in indicador.metricas
         if metrica.peso is not None
     ]
+
+
+def _metas_da_linha(linha: Linha) -> list[_Meta]:
+    return _metas([indicador for objetivo in linha.objetivos for indicador in objetivo.indicadores])
 
 
 def _metas_por_linha(plano: Plano) -> list[tuple[Linha, list[_Meta]]]:
@@ -38,13 +41,16 @@ def _metas_por_linha(plano: Plano) -> list[tuple[Linha, list[_Meta]]]:
     return [(linha, metas) for linha, metas in por_linha if metas]
 
 
-def _progresso(meta: _Meta, registros: Registros, data: date) -> Progresso:
-    ate_a_data = [registro for registro in registros.get(meta.indicador.id, ()) if registro.data <= data]
-    return calcular(ate_a_data, meta.metrica, meta.indicador.tipo, meta.indicador.direcao)
+def _progresso(indicador: Indicador, metrica: Metrica, registros: Registros, data: date) -> Progresso:
+    ate_a_data = [registro for registro in registros.get(indicador.id, ()) if registro.data <= data]
+    return calcular(ate_a_data, metrica, indicador.tipo, indicador.direcao)
 
 
 def _conquistado(metas: list[_Meta], registros: Registros, data: date) -> Fraction:
-    return sum((meta.peso * _progresso(meta, registros, data).progresso for meta in metas), Fraction(0))
+    return sum(
+        (meta.peso * _progresso(meta.indicador, meta.metrica, registros, data).progresso for meta in metas),
+        Fraction(0),
+    )
 
 
 def _peso(metas: list[_Meta]) -> Fraction:
@@ -60,7 +66,7 @@ def _grupo(metas: list[_Meta], registros: Registros, hoje: date) -> dict[str, st
 
 
 def _atrasos(encerradas: list[_Meta], registros: Registros, hoje: date) -> list[dict[str, Any]]:
-    calculadas = [(meta, _progresso(meta, registros, hoje)) for meta in encerradas]
+    calculadas = [(meta, _progresso(meta.indicador, meta.metrica, registros, hoje)) for meta in encerradas]
     atrasadas = sorted(
         (
             (meta.peso * (1 - calculado.progresso), meta, calculado)
@@ -95,6 +101,43 @@ def _visao_do_ano(metas: list[_Meta], registros: Registros, hoje: date) -> dict[
     return _grupo(encerradas + em_andamento, registros, hoje) | {
         "encerradas": _grupo(encerradas, registros, hoje),
         "em_andamento": _grupo(em_andamento, registros, hoje),
+    }
+
+
+def situacao(metrica: Metrica, progresso: Fraction, hoje: date) -> str:
+    """Se a métrica ainda não começou, foi alcançada, está atrasada ou em andamento."""
+    if metrica.inicio > hoje:
+        return "ainda não começou"
+    if progresso == 1:
+        return "alcançada"
+    return "atrasada" if metrica.fim < hoje else "em andamento"
+
+
+def dos_indicadores(
+    indicadores: Sequence[Indicador], registros: Registros | None, hoje: date
+) -> dict[str, str | None]:
+    """O peso e o conquistado das métricas abaixo de um item. Sem registros, o plano não tem andamento."""
+    metas = _metas(indicadores)
+    if not metas:
+        return {"peso": None, "conquistado": None}
+    conquistado = None if registros is None else _em_texto(_conquistado(metas, registros, hoje))
+    return {"peso": _em_texto(_peso(metas)), "conquistado": conquistado}
+
+
+def da_metrica(
+    indicador: Indicador, metrica: Metrica, registros: Registros | None, hoje: date
+) -> dict[str, Any]:
+    """O atual, o progresso, a situação, o peso e o conquistado de uma métrica."""
+    peso = None if metrica.peso is None else _em_texto(metrica.peso)
+    if registros is None:
+        return {"atual": None, "progresso": None, "situacao": None, "peso": peso, "conquistado": None}
+    calculado = _progresso(indicador, metrica, registros, hoje)
+    return {
+        "atual": calculado.atual,
+        "progresso": texto_do_progresso(calculado.progresso),
+        "situacao": situacao(metrica, calculado.progresso, hoje),
+        "peso": peso,
+        "conquistado": None if metrica.peso is None else _em_texto(metrica.peso * calculado.progresso),
     }
 
 

@@ -4,7 +4,7 @@ import sqlite3
 from collections import defaultdict
 from datetime import date, datetime
 from decimal import Decimal
-from typing import cast
+from typing import Any, cast
 
 from mapa.nucleo.registro.dominio.progresso import Registro
 from mapa.nucleo.registro.dominio.validacao import Envio, texto_do_valor
@@ -40,6 +40,15 @@ def ultimos_registros(conexao: sqlite3.Connection) -> dict[int, date]:
         indicador: date.fromisoformat(data)
         for indicador, data in conexao.execute("SELECT indicador, MAX(data) FROM registro GROUP BY indicador")
     }
+
+
+def registros_com_texto(conexao: sqlite3.Connection, indicador: int) -> list[dict[str, Any]]:
+    """Os registros do indicador com o texto, do fato mais recente para o mais antigo."""
+    consulta = "SELECT id, data, valor, texto FROM registro WHERE indicador = ? ORDER BY data DESC, id DESC"
+    return [
+        {"id": identificador, "data": date.fromisoformat(data), "valor": Decimal(valor), "texto": texto}
+        for identificador, data, valor, texto in conexao.execute(consulta, (indicador,))
+    ]
 
 
 def registros_do_plano(conexao: sqlite3.Connection, plano: int) -> dict[int, list[Registro]]:
