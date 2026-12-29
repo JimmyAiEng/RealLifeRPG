@@ -1,6 +1,8 @@
 """Usa o software por fora: processos reais, cliente MCP real e navegador real."""
 
+import ast
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -8,13 +10,14 @@ import sys
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import AbstractContextManager
 from pathlib import Path
-from typing import TextIO
+from typing import Any, TextIO, cast
 
 import playwright
 import pytest
 from anyio.from_thread import BlockingPortal, start_blocking_portal
 from mcp import Client, StdioServerParameters
 from mcp.client.stdio import stdio_client
+from pytest_bdd import given, parsers, then, when
 
 COMANDO = str(Path(sys.executable).parent / "mapa")
 LIMITE_EM_SEGUNDOS = 30
@@ -22,6 +25,34 @@ LIMITE_EM_SEGUNDOS = 30
 Ambiente = dict[str, str]
 ConectarIA = Callable[..., AbstractContextManager[Client]]
 RodarComando = Callable[..., subprocess.CompletedProcess[str]]
+Resposta = dict[str, Any]
+
+PERIODOS = (("2027-01-01", "2027-06-30"), ("2027-07-01", "2027-12-31"))
+ValoresPorPeriodo = tuple[int | None, ...]
+Indicadores = tuple[tuple[str, str, str, str | None, str | None, ValoresPorPeriodo], ...]
+
+HISTORIA: dict[tuple[str, str], dict[tuple[str, str], Indicadores]] = {
+    ("Carreira", "Desenvolvimento da carreira"): {
+        ("Aumentar networking", "Conhecer mais pessoas de outras áreas"): (
+            ("Cafés", "Cafés com pessoas de outras áreas", "contagem", None, None, (12, 12)),
+            ("Eventos", "Eventos da área em que esteve presente", "contagem", None, None, (2, 2)),
+        ),
+        ("Comprovar qualificação", "Obter certificações reconhecidas"): (
+            ("Simulados", "Simulados completos feitos", "contagem", None, None, (3, 3)),
+            ("Certificações", "Certificações obtidas", "contagem", None, None, (1, 1)),
+        ),
+    },
+    ("Pessoal", "Melhoria da qualidade de vida"): {
+        ("Melhorar o condicionamento", "Ter mais força e menos peso"): (
+            ("Peso", "Peso corporal", "medida", "kg", "menor", (85, 80)),
+            ("Barras seguidas", "Barras feitas sem parar", "medida", "repetições", "maior", (5, 10)),
+        ),
+        ("Ter mais lazer", "Reservar tempo para o que faz bem"): (
+            ("Livros lidos", "Livros lidos até o fim", "contagem", None, None, (6, 6)),
+            ("Viagens curtas", "Viagens de até três dias", "contagem", None, None, (1, 1)),
+        ),
+    },
+}
 
 
 def usar_outro_node_se_o_do_playwright_nao_abrir() -> None:
@@ -103,3 +134,153 @@ def endereco_da_interface(ambiente: Ambiente) -> Iterator[str]:
         yield processo.stdout.readline().strip().removeprefix("Interface em ")
         processo.send_signal(signal.SIGINT)
         assert processo.wait(LIMITE_EM_SEGUNDOS) == 130
+
+
+def chamar(portal: BlockingPortal, ia: Client, ferramenta: str, /, **campos: object) -> Resposta:
+    resultado = portal.call(ia.call_tool, ferramenta, campos)
+    assert not resultado.is_error, resultado.content
+    assert resultado.structured_content is not None
+    return cast("Resposta", resultado.structured_content)
+
+
+def ler_comando(comando: str) -> tuple[str, dict[str, Any]]:
+    """Lê `ferramenta(campo=valor)` como a tabela do cenário escreve."""
+    expandido = re.sub(r"<(\d+) letras>", lambda achado: repr("a" * int(achado[1])), comando)
+    chamada = ast.parse(expandido, mode="eval").body
+    assert isinstance(chamada, ast.Call)
+    assert isinstance(chamada.func, ast.Name)
+    return chamada.func.id, {str(campo.arg): ast.literal_eval(campo.value) for campo in chamada.keywords}
+
+
+def enviar(portal: BlockingPortal, ia: Client, comando: str) -> Resposta:
+    ferramenta, campos = ler_comando(comando)
+    return chamar(portal, ia, ferramenta, **campos)
+
+
+def criar(portal: BlockingPortal, ia: Client, ferramenta: str, /, **campos: object) -> int:
+    resposta = chamar(portal, ia, ferramenta, **campos)
+    assert resposta["status"] == "success", resposta
+    return int(resposta["id"])
+
+
+def ver_plano(portal: BlockingPortal, ia: Client, plano: int = 1) -> Resposta:
+    return chamar(portal, ia, "ver_plano", plano=plano)
+
+
+def montar_historia(
+    portal: BlockingPortal, ia: Client, variacoes: Mapping[str, ValoresPorPeriodo] | None = None
+) -> None:
+    """Monta o plano da história.
+
+    Uma variação troca os valores de um indicador por período; `None` deixa o período sem métrica.
+    """
+    plano = criar(portal, ia, "iniciar_plano", ano=2027)
+    for (nome_da_linha, descricao_da_linha), objetivos in HISTORIA.items():
+        linha = criar(
+            portal, ia, "definir_linha", plano=plano, nome=nome_da_linha, descricao=descricao_da_linha
+        )
+        for (nome_do_objetivo, descricao_do_objetivo), indicadores in objetivos.items():
+            objetivo = criar(
+                portal,
+                ia,
+                "definir_objetivo",
+                linha=linha,
+                nome=nome_do_objetivo,
+                descricao=descricao_do_objetivo,
+            )
+            for nome, descricao, tipo, unidade, direcao, valores in indicadores:
+                indicador = criar(
+                    portal,
+                    ia,
+                    "definir_indicador",
+                    objetivo=objetivo,
+                    nome=nome,
+                    descricao=descricao,
+                    tipo=tipo,
+                    unidade=unidade,
+                    direcao=direcao,
+                )
+                for (inicio, fim), valor in zip(PERIODOS, (variacoes or {}).get(nome, valores), strict=True):
+                    if valor is not None:
+                        criar(
+                            portal,
+                            ia,
+                            "definir_metrica",
+                            indicador=indicador,
+                            inicio=inicio,
+                            fim=fim,
+                            valor=valor,
+                        )
+
+
+def definir_pesos_da_historia(portal: BlockingPortal, ia: Client) -> None:
+    criar(portal, ia, "definir_pesos", plano=1, pesos={1: 70, 2: 30})
+
+
+def concluir_historia(portal: BlockingPortal, ia: Client) -> None:
+    definir_pesos_da_historia(portal, ia)
+    criar(portal, ia, "concluir_plano", plano=1)
+
+
+@pytest.fixture
+def data_do_teste(ambiente: Ambiente) -> None:
+    ambiente["MAPA_AGORA"] = "2026-12-29T12:00:00-03:00"
+
+
+@pytest.fixture
+def ia(conectar_ia: ConectarIA) -> Iterator[Client]:
+    with conectar_ia() as ia:
+        yield ia
+
+
+@pytest.fixture
+def respostas() -> list[Resposta]:
+    return []
+
+
+@given("o plano da história em montagem, com pesos 70 e 30")
+def historia_com_pesos(portal: BlockingPortal, ia: Client) -> None:
+    montar_historia(portal, ia)
+    definir_pesos_da_historia(portal, ia)
+
+
+@given("o plano da história concluído", target_fixture="plano_anterior")
+def historia_concluida(portal: BlockingPortal, ia: Client) -> Resposta:
+    montar_historia(portal, ia)
+    concluir_historia(portal, ia)
+    return ver_plano(portal, ia)
+
+
+@given(parsers.parse('a data "{data}"'), target_fixture="ia")
+@when(parsers.parse('a data passa a ser "{data}"'), target_fixture="ia")
+def ia_em_outra_data(conectar_ia: ConectarIA, ambiente: Ambiente, data: str) -> Iterator[Client]:
+    ambiente["MAPA_AGORA"] = f"{data}T12:00:00-03:00"
+    with conectar_ia() as ia:
+        yield ia
+
+
+@given("uma nova IA conectada", target_fixture="nova_ia")
+def nova_ia_conectada(conectar_ia: ConectarIA) -> Iterator[Client]:
+    with conectar_ia() as nova_ia:
+        yield nova_ia
+
+
+@when(parsers.parse("a IA envia {comando}"))
+def ia_envia(portal: BlockingPortal, ia: Client, respostas: list[Resposta], comando: str) -> None:
+    respostas.append(enviar(portal, ia, comando))
+
+
+@then(parsers.parse('a resposta tem status "{status}"'))
+def resposta_tem_status(respostas: list[Resposta], status: str) -> None:
+    assert respostas[-1]["status"] == status, respostas[-1]
+
+
+@then(parsers.parse('a mensagem é "{mensagem}"'))
+def mensagem_e(respostas: list[Resposta], mensagem: str) -> None:
+    sem_a_lista = {campo: valor for campo, valor in respostas[-1].items() if campo != "falta"}
+    assert sem_a_lista == {"status": "error", "mensagem": mensagem}
+
+
+@then(parsers.parse('o que falta é "{falta}"'))
+def o_que_falta_e(respostas: list[Resposta], falta: str) -> None:
+    assert " ".join(respostas[-1]["falta"]) == falta
